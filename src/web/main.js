@@ -2,7 +2,7 @@
 import {LOCI,coatName,geno,vetIssues,matches,possible,drawFoal} from '../shared/engine.js';
 import {horseSVG} from '../shared/horse.js';
 import {BANK,LEVELS,MODS,dailyIndex,puzzle,points,times as worth,nameOf,foalName,pl,cap} from '../shared/puzzle.js';
-import {store,today,connect,finish,scoresToday,openLink} from './link.js';
+import {store,today,connect,finish,scoresToday,openLink,words} from './link.js';
 
 const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ui={mode:'daily',level:'easy',mods:{},endless:{}};
@@ -143,7 +143,7 @@ ${MODS.map(([k,n,x,t])=>`<li><b>${n}, ×${x}:</b> ${t}</li>`).join('\n')}
 <li><b>Reading a code:</b> in the goal's code, “any” means the second copy doesn't matter. A gene with no special copies is left out, and the full list is on the horse's page. Hidden lethal genes are in red.</li>
 <li><b>Lost foals:</b> two copies of ${P.active.includes(6)?'frame, or of any':'the same'} hidden health gene${P.active.includes(6)?',':''} are lethal. Carriers look healthy, and relatives often carry the same one. The list names what a pair could lose, and those foals can't be picked.</li>
 ${P.healthy?`<li><b>A healthy goal:</b> the goal foal must carry no hidden lethal gene and not have two silver copies, which cause an eye disorder.</li>`:''}
-<li><b>Daily:</b> everyone gets the same puzzle until midnight and plays it whenever they like. Your best today shows in today's scores, and your family tree is posted when you beat it.</li>
+<li><b>Daily:</b> ${words.daily}</li>
 <li><b>Best try:</b> your most points on a puzzle count, with any modifiers. Your notes on the starting herd stay when you start over.</li>
 <li><b>Par:</b> the fewest generations that can reach the goal at all, worked out by a computer that sees every gene. The foal count is the fewest it found.</li></ul>
 <h3>Genes in this puzzle</h3><div class="tags">${P.active.map(l=>`<span>${LOCI[l].name}: ${LOCI[l].w}, ${LOCI[l].v}</span>`).join('')}</div><p>Other genes stay out of it, so what you see is what these make. A smoky black is named for you here, though in life it can look plain black.</p>`);}
@@ -181,8 +181,8 @@ const WHY={
   'signed-out':'You\'ve been signed out. Close the game and open it again, then post from here.'};
 function drawPost(){
   const n=$('postNote'),b=$('bPost');if(!n||!b||!G.won)return;const p=G.won.posted?'posted':post;
-  n.textContent=p==='busy'?'Posting your family tree to the channel…':p==='posted'?'Your family tree is posted in the channel.':WHY[p]||'';
-  b.hidden=p==='busy'||p==='posted';b.textContent=!p||p==='not-best'?'Post the family tree':'Try posting again';
+  n.textContent=p==='busy'?words.busy:p==='posted'?'Your family tree is posted in the channel.':WHY[p]||words[p]||'';
+  b.hidden=p==='busy'||p==='posted';b.textContent=!p||p==='not-best'?words.post:words.again;
 }
 async function sendTree(force=false){
   if(post==='busy'||!G.won||G.won.posted)return;const game=G,at=gameKey();post='busy';drawPost();
