@@ -107,7 +107,9 @@ function take(name,sex,chosen){
     store.set(scoreKey(),s);save();render();won();sendTree();return;
   }
   save();render();
-  choose(`${h.name} joined the herd: ${name} ${sex==='F'?'mare':'stallion'}.${h.vet?` Right color, but not healthy: ${h.vet}.`:''}`,chosen?listTop:undefined);
+  // Adding a foal closes the breeding window; the news shows in the bar at the bottom.
+  const said=`${h.name} joined the herd: ${name} ${sex==='F'?'mare':'stallion'}.${h.vet?` Right color, but not healthy: ${h.vet}.`:''}`;
+  if($('dlg').open)$('dlg').close();setTimeout(()=>{$('barMsg').textContent=said;},0);
 }
 function won(){
   const w=H(G.won.id),s=score(),p=points(P,w.gen,G.bred),m=MODS.filter(x=>on(x[0]));
