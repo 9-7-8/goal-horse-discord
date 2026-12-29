@@ -640,10 +640,17 @@ var startCache = /* @__PURE__ */ new Map();
 function startNames(level, index, pool, people = []) {
   const k = level + index + "|" + pool.map((h) => h.sex + h.g.join("")).join(",") + "|" + people.join("|");
   if (startCache.has(k)) return startCache.get(k);
-  const f = founderNames(level, index, pool), a = names(level, index, people);
-  let n = 0;
-  const out = pool.map((_, i) => f[i] || a[n++]);
-  if (people.length && !out.some((x) => people.includes(x))) out[out.length - 1] = a[0];
+  const f = founderNames(level, index, pool), who = names(level, index, people).slice(0, people.length), taken = new Set(people.map((x) => x.toLowerCase()));
+  const made = names(level, index, []).filter((x) => !taken.has(x.toLowerCase())), cap2 = people.length ? Math.min(people.length, Math.max(1, Math.floor(pool.length / 4))) : 0;
+  const r = mulberry(index * 389 + LV[level] + 11), open = pool.map((_, i) => i).filter((i) => !f[i]);
+  for (let i = open.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [open[i], open[j]] = [open[j], open[i]];
+  }
+  const mine = new Set(open.slice(0, cap2));
+  let m = 0, n = 0;
+  const out = pool.map((_, i) => f[i] || (mine.has(i) ? who[m++] : made[n++]));
+  if (cap2 && !mine.size) out[out.length - 1] = who[0];
   if (startCache.size > 500) startCache.clear();
   startCache.set(k, out);
   return out;

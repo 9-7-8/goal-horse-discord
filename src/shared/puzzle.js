@@ -49,9 +49,15 @@ function founderNames(level,index,pool){
 const startCache=new Map();
 function startNames(level,index,pool,people=[]){
   const k=level+index+'|'+pool.map(h=>h.sex+h.g.join('')).join(',')+'|'+people.join('|');if(startCache.has(k))return startCache.get(k);
-  const f=founderNames(level,index,pool),a=names(level,index,people);let n=0;
-  const out=pool.map((_,i)=>f[i]||a[n++]);
-  if(people.length&&!out.some(x=>people.includes(x)))out[out.length-1]=a[0];
+  // At most a quarter of the starting herd (and at least one horse) is named after server members; the rest
+  // get founders' or made-up names. Which horses get members' names depends on the puzzle.
+  const f=founderNames(level,index,pool),who=names(level,index,people).slice(0,people.length),taken=new Set(people.map(x=>x.toLowerCase()));
+  const made=names(level,index,[]).filter(x=>!taken.has(x.toLowerCase())),cap=people.length?Math.min(people.length,Math.max(1,Math.floor(pool.length/4))):0;
+  const r=mulberry(index*389+LV[level]+11),open=pool.map((_,i)=>i).filter(i=>!f[i]);
+  for(let i=open.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[open[i],open[j]]=[open[j],open[i]];}
+  const mine=new Set(open.slice(0,cap));let m=0,n=0;
+  const out=pool.map((_,i)=>f[i]||(mine.has(i)?who[m++]:made[n++]));
+  if(cap&&!mine.size)out[out.length-1]=who[0];
   if(startCache.size>500)startCache.clear();startCache.set(k,out);return out;
 }
 const nameOf=(level,index,i,pool,people)=>{if(pool&&i<pool.length)return startNames(level,index,pool,people)[i];const a=names(level,index,people);return a[i%a.length]+(i>=a.length?' '+(1+Math.floor(i/a.length)):'');};
