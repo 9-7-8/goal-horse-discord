@@ -1,7 +1,7 @@
 // The puzzle page. The rules live in ../shared, and link.js talks to Discord and to our server.
 import {LOCI,coatName,geno,vetIssues,matches,possible,drawFoal} from '../shared/engine.js';
 import {horseSVG} from '../shared/horse.js';
-import {BANK,LEVELS,MODS,dailyIndex,puzzle,points,times as worth,nameOf,pl,cap} from '../shared/puzzle.js';
+import {BANK,LEVELS,MODS,dailyIndex,puzzle,points,times as worth,nameOf,foalName,pl,cap} from '../shared/puzzle.js';
 import {store,today,connect,finish,scoresToday,openLink} from './link.js';
 
 const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -98,7 +98,7 @@ function take(name,sex,chosen){
   const f=H(pick.F),m=H(pick.M);if(!f||!m||G.won)return;
   const s=score();if(G.bred===0){s.tries++;store.set(scoreKey(),s);}
   const g=chosen||drawFoal(possible(f.g,m.g),name,Math.random);G.bred++;
-  const h={id:G.herd.length,name:nameOf(ui.level,curIndex(),G.herd.length,P.pool),g,sex,gen:1+Math.max(f.gen,m.gen),dam:f.id,sire:m.id,kids:[],shares:{},note:''};
+  const h={id:G.herd.length,name:foalName(f.name,m.name,new Set(G.herd.map(h=>h.name))),g,sex,gen:1+Math.max(f.gen,m.gen),dam:f.id,sire:m.id,kids:[],shares:{},note:''};
   const goal=coatName(P.goal);if(P.healthy&&name===goal)h.vet=vetIssues(g).join(', ')||'clear';
   G.herd.push(h);f.kids.push(h.id);m.kids.push(h.id);
   if(matches(g,goal,P.healthy)){

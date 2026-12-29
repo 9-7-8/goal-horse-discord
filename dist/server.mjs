@@ -616,6 +616,22 @@ var nameOf = (level, index, i, pool) => {
   const a = names(level, index);
   return a[i % a.length] + (i >= a.length ? " " + (1 + Math.floor(i / a.length)) : "");
 };
+var ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+var syl = (w) => {
+  const m = /^(.[^aeiouy]*[aeiouy]+[^aeiouy]?)(.*)$/i.exec(w);
+  return m && m[2].length >= 2 ? [m[1], m[2]] : [w, ""];
+};
+function foalName(dam, sire, used) {
+  const D2 = dam.split(" "), S = sire.split(" "), dF = D2[0], dL = D2[D2.length - 1], sF = S[0], sL = S[S.length - 1], c = [];
+  const blend = (h, t) => syl(h)[0] + (syl(t)[1] || t.toLowerCase());
+  if (D2.length > 1 || S.length > 1) c.push(dF + " " + sL, sF + " " + dL, dL + " " + sF, sL + " " + dF);
+  c.push(blend(dF, sL), blend(sF, dL), blend(dL, sF), blend(sL, dF));
+  for (const n of c) if (!used.has(n) && n !== dam && n !== sire) return n;
+  for (let k = 2; ; k++) {
+    const n = c[0] + " " + (ROMAN[k] || k);
+    if (!used.has(n)) return n;
+  }
+}
 function points(P, gen, foals) {
   const eg = Math.max(0, gen - P.par), ef = Math.max(0, foals - P.parFoals), base = Math.max(10, P.par * 100 - 50 * eg - Math.min(45, 5 * ef));
   return { base, eg, ef, total: base * times(P.mods) };
@@ -642,7 +658,7 @@ function replay({ level, index, mods, foals }) {
     if (lostTo(g)) no("foal " + n + " would have been lost");
     const won = matches(g, goal, P.healthy);
     if (won !== (n === foals.length - 1)) no(won ? "the goal came earlier" : "the goal was not reached");
-    herd.push({ id: herd.length, name: nameOf(level, index, herd.length, P.pool), g, sex, gen: 1 + Math.max(a.gen, b.gen), dam, sire });
+    herd.push({ id: herd.length, name: foalName(a.name, b.name, new Set(herd.map((h) => h.name))), g, sex, gen: 1 + Math.max(a.gen, b.gen), dam, sire });
   });
   const w = herd[herd.length - 1];
   return { P, herd, winner: w, goal, foals: foals.length, points: points(P, w.gen, foals.length) };

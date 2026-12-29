@@ -42,6 +42,20 @@ function founderNames(level,index,pool){
 }
 const nameOf=(level,index,i,pool)=>{const f=pool&&i<pool.length&&founderNames(level,index,pool)[i];if(f)return f;const a=names(level,index);return a[i%a.length]+(i>=a.length?' '+(1+Math.floor(i/a.length)):'');};
 
+// A foal's name is a mashup of its parents' names (Isabel, 2026-12-29: "you can get kind of goofy with it").
+// Two-word names give one word from each parent; one-word names give the dam's first syllable and the rest of the
+// sire's. If that's taken, the other ways round are tried, then a number. No two horses in a game share a name.
+const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
+const syl=w=>{const m=/^(.[^aeiouy]*[aeiouy]+[^aeiouy]?)(.*)$/i.exec(w);return m&&m[2].length>=2?[m[1],m[2]]:[w,''];};
+function foalName(dam,sire,used){
+  const D=dam.split(' '),S=sire.split(' '),dF=D[0],dL=D[D.length-1],sF=S[0],sL=S[S.length-1],c=[];
+  const blend=(h,t)=>syl(h)[0]+(syl(t)[1]||t.toLowerCase());
+  if(D.length>1||S.length>1)c.push(dF+' '+sL,sF+' '+dL,dL+' '+sF,sL+' '+dF);
+  c.push(blend(dF,sL),blend(sF,dL),blend(dL,sF),blend(sL,dF));
+  for(const n of c)if(!used.has(n)&&n!==dam&&n!==sire)return n;
+  for(let k=2;;k++){const n=c[0]+' '+(ROMAN[k]||k);if(!used.has(n))return n;}
+}
+
 // Points: 100 for each generation of par, less 50 for each generation over and 5 for each foal over (45 at most), times the modifiers.
 function points(P,gen,foals){
   const eg=Math.max(0,gen-P.par),ef=Math.max(0,foals-P.parFoals),base=Math.max(10,P.par*100-50*eg-Math.min(45,5*ef));
@@ -66,11 +80,11 @@ function replay({level,index,mods,foals}){
     if(lostTo(g))no('foal '+n+' would have been lost');
     const won=matches(g,goal,P.healthy);
     if(won!==(n===foals.length-1))no(won?'the goal came earlier':'the goal was not reached');
-    herd.push({id:herd.length,name:nameOf(level,index,herd.length,P.pool),g,sex,gen:1+Math.max(a.gen,b.gen),dam,sire});
+    herd.push({id:herd.length,name:foalName(a.name,b.name,new Set(herd.map(h=>h.name))),g,sex,gen:1+Math.max(a.gen,b.gen),dam,sire});
   });
   const w=herd[herd.length-1];
   return{P,herd,winner:w,goal,foals:foals.length,points:points(P,w.gen,foals.length)};
 }
 
-export{LEVELS,MODS,BANK,MAX_FOALS,dec,dailyIndex,times,modLetters,puzzle,names,nameOf,points,replay,pl,cap};
+export{LEVELS,MODS,BANK,MAX_FOALS,dec,dailyIndex,times,modLetters,puzzle,names,nameOf,foalName,points,replay,pl,cap};
 export{LOCI,NL,geno,coatName,lostTo,vetIssues,matches,mulberry};
