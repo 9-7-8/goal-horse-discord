@@ -64,6 +64,7 @@ dialog::backdrop{background:#0009}
 .close{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 16px;border-bottom:1px solid var(--line)}
 .close div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
 .close h2{font-size:24px}
+#dlgGoal:empty{display:none}#dlgGoal{display:flex;gap:10px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}#dlgGoal .horse{width:64px;flex:none}#dlgGoal p{margin:0;font-size:13px}#dlgGoal b{display:block;font-size:16px}#dlgGoal .code{margin-top:2px}
 .pic{max-width:300px;margin:auto}.pic svg{border-radius:14px}
 textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px;font-size:16px}
 select{width:104px;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 10px}
