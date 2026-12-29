@@ -1,10 +1,10 @@
 # Goal horse for Discord: setup
 
-This is a horse breeding logic puzzle that opens inside Discord. Someone types `/goalhorse` in a server channel, the game opens there, and when they finish, the bot posts a picture of the goal horse's family tree. Everyone gets the same daily puzzle and plays it in their own time. It's Ixora's, only for her friends.
+This is a horse breeding logic puzzle that opens inside Discord. Someone types `/goalhorse` in a server channel, the game opens there, and when they finish, the bot posts a picture of the goal horse's family tree. Everyone gets the same daily puzzle and plays it in their own time. Each copy belongs to whoever runs it, for their own server and friends.
 
 You need Node 20.12 or newer. There is nothing to install or build: `dist` holds the finished game, and `dist/server.mjs` runs it.
 
-Each step says who does it. Steps marked **Ixora** need her Discord account or her secrets, so please don't do those for her. **Never put the client secret or the bot token in a chat, a commit or a log.** They go in one file, `dist/.env`, and she types them there herself.
+Each step says who does it. Steps marked **Owner** need the owner's Discord account or secrets, so a helper or hosting service shouldn't do those for them. **Never put the client secret or the bot token in a chat, a commit or a log.** They go in one file, `dist/.env`, and the owner types them there.
 
 ## 1. Check that it runs (whoever hosts it)
 
@@ -23,18 +23,18 @@ Add a hostname to the Cloudflare Tunnel that points to `http://127.0.0.1:8787`. 
 - Nothing may ask for a sign-in in front of it (no Authentik, no Cloudflare Access), because Discord itself has to reach it. The game checks its players by itself.
 - If Cloudflare shows bot checks on that hostname, turn them off for it, or Discord's calls will fail.
 
-## 3. Make the Discord app (Ixora)
+## 3. Make the Discord app (Owner)
 
 At https://discord.com/developers/applications:
 
 1. **New Application**, and give it a name. Friends will see it.
 2. **Installation**: keep only **Guild Install** ticked, and set **Install Link** to **None**.
-3. **Bot**: turn off **Public Bot**, so only she can add it. Press **Reset Token** and copy the token for step 4. No "intents" are needed.
+3. **Bot**: turn off **Public Bot**, so only the owner can add it. Press **Reset Token** and copy the token for step 4. No "intents" are needed.
 4. **OAuth2**: add the redirect `https://127.0.0.1` and save. Discord asks for one, and it isn't used.
 5. **Activities > Settings**: turn on **Enable Activities**, and tick iOS and Android so it opens on phones.
 6. **Activities > URL Mappings**: set the prefix `/` to `HOSTNAME`, without `https://`.
 
-## 4. Fill in the settings (Ixora)
+## 4. Fill in the settings (Owner)
 
 Copy `dist/.env.example` to `dist/.env` and fill in:
 
@@ -55,12 +55,12 @@ Then make it start with the computer, for example with Task Scheduler. It needs 
 
 Check from outside: `https://HOSTNAME/healthz` should answer `{"ok":true}`.
 
-## 6. Connect Discord to it (Ixora)
+## 6. Connect Discord to it (Owner)
 
 The game has to be running for this step.
 
 1. **General Information > Interactions Endpoint URL**: enter `https://HOSTNAME/interactions` and save. Discord checks it at once, so saving works only if steps 2 to 5 did.
-2. Open the link that step 5 printed and add the bot to her server. In each channel where people will play, the bot needs **View Channel**, **Send Messages** and **Attach Files**.
+2. Open the link that step 5 printed and add the bot to the server. In each channel where people will play, the bot needs **View Channel**, **Send Messages** and **Attach Files**.
 3. **App Testers**: invite each friend by Discord username (50 at most).
 
 Then type `/goalhorse` in a channel and play an easy puzzle to the end. The family tree should appear in that channel.

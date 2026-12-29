@@ -30,7 +30,7 @@ function names(level,index){
   const r=mulberry(index*97+LV[level]+1),a=NAMES.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
   nameCache.set(k,a);return a;
 }
-// A starting horse whose genes match a foundation horse exactly takes that horse's name (Isabel, 2026-12-29).
+// A starting horse whose genes match a foundation horse exactly takes that horse's name 
 // Each name is used once per puzzle, and which of several matches is picked depends on the puzzle.
 const BYCODE=new Map();for(const f of FOUNDERS){if(!BYCODE.has(f.horse))BYCODE.set(f.horse,[]);BYCODE.get(f.horse).push(f.name);}
 const founderCache=new Map();
@@ -42,7 +42,7 @@ function founderNames(level,index,pool){
 }
 const nameOf=(level,index,i,pool)=>{const f=pool&&i<pool.length&&founderNames(level,index,pool)[i];if(f)return f;const a=names(level,index);return a[i%a.length]+(i>=a.length?' '+(1+Math.floor(i/a.length)):'');};
 
-// A foal's name is a mashup of its parents' names (Isabel, 2026-12-29: "you can get kind of goofy with it").
+// A foal's name is a mashup of its parents' names (goofy on purpose).
 // Two-word names give one word from each parent; one-word names give the dam's first syllable and the rest of the
 // sire's. If that's taken, the other ways round are tried, then a syllable glued to the whole other name
 // (Wrenwilder), then a number. No two horses in a game share a name.

@@ -11,7 +11,7 @@ function treeSVG(game,{puzzleName}){
   const{P,herd,winner,points}=game,shown=new Set();
   let row=0,depth=0;
   // Every horse is drawn each time it comes up, with its whole family, so inbreeding and repeated pairings show
-  // (Isabel, 2026-12-29). Only a tree too big to read (over 256 founders' places) draws a repeat's family once.
+  // Only a tree too big to read (over 256 founders' places) draws a repeat's family once.
   const leaves=new Map(),count=id=>{const h=herd[id];if(h.dam==null)return 1;if(!leaves.has(id))leaves.set(id,Math.min(1e6,count(h.sire)+count(h.dam)));return leaves.get(id);};
   const once=count(winner.id)>256;
   const lay=(id,d)=>{const h=herd[id],n={h,d};depth=Math.max(depth,d);
