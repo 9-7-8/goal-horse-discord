@@ -34,8 +34,10 @@ function play(D,P){
     for(const i of[f,s]){const b=D.querySelector(`#herd [data-pick="${i}"]`);if(b.getAttribute('aria-pressed')!=='true')press(D,b);}
     press(D,'#bSee');const want=wanted(node),name=coatName(want);
     for(let t=0;t<900;t++){
+      if(t&&!D.getElementById('dlg').open)press(D,'#bSee'); // adding a foal closes the window
+      const w=[...D.querySelectorAll('[data-win]')].find(b=>b.dataset.win===name); // the goal: one tap, sex and code picked for you
       const b=[...D.querySelectorAll('[data-foal]')].find(b=>b.dataset.foal===name&&b.dataset.sex===sex);
-      if(b)press(D,b);else{press(D,[...D.querySelectorAll('[data-coat]')].find(b=>b.dataset.coat===name));for(let l=0;l<11;l++){const g=D.querySelector(`[data-gene="${l}"][data-count="${want[l]}"]`);if(g)press(D,g);}press(D,`[data-add=${sex}]`);}
+      if(w)press(D,w);else if(b)press(D,b);else{press(D,[...D.querySelectorAll('[data-coat]')].find(b=>b.dataset.coat===name));for(let l=0;l<11;l++){const g=D.querySelector(`[data-gene="${l}"][data-count="${want[l]}"]`);if(g)press(D,g);}press(D,`[data-add=${sex}]`);}
       if(goal())return 0;const id=Math.max(...[...D.querySelectorAll('#herd [data-see]')].map(b=>+b.dataset.see));
       if(last)continue;if(!P.random||t>=0&&codeIs(D,id,want,P)){press(D,'#bClose');m[sex]=id;memo.set(node,m);return id;}
     }throw Error('stuck');};
