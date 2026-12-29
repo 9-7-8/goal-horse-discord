@@ -71,7 +71,7 @@ const syl=w=>{const m=/^(.[^aeiouy]*[aeiouy]+[^aeiouy]?)(.*)$/i.exec(w);return m
 function foalName(dam,sire,used){
   const D=dam.split(' '),S=sire.split(' '),dF=D[0],dL=D[D.length-1],sF=S[0],sL=S[S.length-1],c=[];
   const blend=(h,t)=>syl(h)[0]+(syl(t)[1]||t.toLowerCase());
-  if(D.length>1||S.length>1)c.push(dF+' '+sL,sF+' '+dL,dL+' '+sF,sL+' '+dF);
+  if(D.length>1&&S.length>1)c.push(dF+' '+sL,sF+' '+dL,dL+' '+sF,sL+' '+dF); // two-word names only when both parents have them
   c.push(blend(dF,sL),blend(sF,dL),blend(dL,sF),blend(sL,dF),syl(dF)[0]+sL.toLowerCase(),syl(sF)[0]+dL.toLowerCase());
   for(const n of c)if(!used.has(n)&&n!==dam&&n!==sire)return n;
   for(let k=2;;k++){const n=c[0]+' '+(ROMAN[k]||k);if(!used.has(n))return n;}
