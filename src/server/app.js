@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHmac,createHash,timingSafeEqual} from 'node:crypto';
-import {replay,dailyIndex,LEVELS,MODS,pl,cap} from '../shared/puzzle.js';
+import {replay,cleanNames,dailyIndex,LEVELS,MODS,pl,cap} from '../shared/puzzle.js';
 import {signed,keyFrom} from './discord.js';
 import {treePNG} from './picture.js';
 
@@ -43,6 +43,17 @@ function app(cfg,{discord,store,log=console.log,now=Date.now}){
     if((i.type===2&&i.data?.name===COMMAND.name)||(i.type===3&&i.data?.custom_id==='play'))return send(res,200,{type:12}); // open the game
     return send(res,200,{type:4,data:{content:'That one is not part of this game.',flags:64}});
   }
+  // Each server's members, asked of Discord at most every 6 hours (every 5 minutes after a failure). A player's
+  // game gets everyone's names but their own, so the starting herd always has someone else in it.
+  const people=new Map();
+  async function namesFor(guild,me){
+    if(!guild||!discord.memberNames)return[];
+    let c=people.get(guild);
+    if(!c||now()>=c.until){let list=c?.list||[],ok=true;
+      try{list=await discord.memberNames(guild);}catch(e){ok=false;log('member list: '+e.message);}
+      people.set(guild,c={list,until:now()+(ok?6*3600e3:5*60e3)});}
+    return cleanNames(c.list.filter(m=>m.id!==me).map(m=>m.name));
+  }
   async function session(req,res){
     const b=await body(req,4000);let u,guild=null;
     if(cfg.dev){u={id:'dev',name:'Tester'};guild='0';}
@@ -54,7 +65,7 @@ function app(cfg,{discord,store,log=console.log,now=Date.now}){
       guild=i.guild;
     }
     await store.change(u.id,x=>{x.name=u.name;});
-    send(res,200,{pass:pass(u,guild),name:u.name,...dayIn(cfg.timeZone,now()),state:await store.states(u.id)});
+    send(res,200,{pass:pass(u,guild),name:u.name,names:await namesFor(guild,u.id),...dayIn(cfg.timeZone,now()),state:await store.states(u.id)});
   }
   async function standings({id,guild},res){
     const{day}=dayIn(cfg.timeZone,now()),b=guild?await store.board(guild,day):{};
@@ -62,7 +73,7 @@ function app(cfg,{discord,store,log=console.log,now=Date.now}){
   }
   async function finish({id,guild},req,res){
     if(slow(id,12,60_000))return send(res,429,{error:'slow down'});
-    const b=await body(req,400_000),game=replay(b),{P,winner,points,foals}=game,today=dayIn(cfg.timeZone,now()).day;
+    const b=await body(req,400_000),game=replay(b,await namesFor(guild,id)),{P,winner,points,foals}=game,today=dayIn(cfg.timeZone,now()).day;
     const daily=Number.isInteger(b.day)&&b.day<=today&&b.day>=today-1&&dailyIndex(P.level,b.day)===P.index;
     const name=(daily?'Daily puzzle, ':'Endless puzzle, ')+LEVELS[P.level][0].toLowerCase()+(daily?', '+dayName(b.day):'');
     const out=await store.change(id,async u=>{

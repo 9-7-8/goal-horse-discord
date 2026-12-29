@@ -1,8 +1,8 @@
 // The puzzle page. The rules live in ../shared, and link.js talks to Discord and to our server.
 import {LOCI,coatName,geno,vetIssues,matches,possible,drawFoal} from '../shared/engine.js';
 import {horseSVG} from '../shared/horse.js';
-import {BANK,LEVELS,MODS,dailyIndex,puzzle,points,times as worth,nameOf,foalName,pl,cap} from '../shared/puzzle.js';
-import {store,today,connect,finish,scoresToday,openLink,words} from './link.js';
+import {BANK,LEVELS,MODS,dailyIndex,puzzle,points,outbred,times as worth,nameOf,foalName,pl,cap} from '../shared/puzzle.js';
+import {store,today,connect,finish,scoresToday,openLink,words,people} from './link.js';
 
 const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ui={mode:'daily',level:'easy',mods:{},endless:{}};
@@ -17,12 +17,14 @@ let P=null;
 const know=()=>store.get('know.'+key())||{notes:{}};          // kept for the starting herd across tries
 function fresh(){
   const k=know();
-  post='';G={herd:P.pool.map((h,i)=>({id:i,name:nameOf(ui.level,curIndex(),i,P.pool),g:h.g,sex:h.sex,gen:0,dam:null,sire:null,kids:[],shares:{},note:k.notes[i]||''})),bred:0,won:null,day:onDay};
+  post='';G={herd:P.pool.map((h,i)=>({id:i,name:nameOf(ui.level,curIndex(),i,P.pool,people()),g:h.g,sex:h.sex,gen:0,dam:null,sire:null,kids:[],shares:{},note:k.notes[i]||''})),bred:0,won:null,day:onDay};
   pick={F:null,M:null};
 }
 const gameKey=()=>'game.'+key()+modKey();
 const save=()=>store.set(gameKey(),G);
-function load(){onDay=today();P=puzzle(ui.level,curIndex(),modKey().slice(1));G=store.get(gameKey());if(!G||!Array.isArray(G.herd))fresh();pick={F:null,M:null};showHidden=false;render();getScores();}
+// A game saved before the puzzle changed (its starting herd no longer matches) starts over.
+const sameStart=g=>g.herd.filter(h=>!h.gen).length===P.pool.length&&P.pool.every((h,i)=>g.herd[i]&&!g.herd[i].gen&&g.herd[i].sex===h.sex&&g.herd[i].g.join('')===h.g.join(''));
+function load(){onDay=today();P=puzzle(ui.level,curIndex(),modKey().slice(1));G=store.get(gameKey());if(!G||!Array.isArray(G.herd)||!sameStart(G))fresh();pick={F:null,M:null};showHidden=false;render();getScores();}
 const score=()=>store.get(scoreKey())||{tries:0,best:null};
 const H=i=>G.herd[i];
 const visible=h=>!h.gone;
@@ -111,7 +113,7 @@ function take(name,sex,chosen){
   const goal=coatName(P.goal);if(P.healthy&&name===goal)h.vet=vetIssues(g).join(', ')||'clear';
   G.herd.push(h);f.kids.push(h.id);m.kids.push(h.id);
   if(matches(g,goal,P.healthy)){
-    G.won={id:h.id,gen:h.gen};const pt=points(P,h.gen,G.bred),r={points:pt.total,gen:h.gen,foals:G.bred,tries:s.tries,mods:modKey().slice(1)};
+    G.won={id:h.id,gen:h.gen};const pt=points(P,h.gen,G.bred,outbred(G.herd,h.id)),r={points:pt.total,gen:h.gen,foals:G.bred,tries:s.tries,mods:modKey().slice(1)};
     if(!s.best||r.points>s.best.points){s.best=r;s.fresh=1;}else s.fresh=0;
     store.set(scoreKey(),s);save();render();won();sendTree();return;
   }
@@ -121,9 +123,9 @@ function take(name,sex,chosen){
   if($('dlg').open)$('dlg').close();setTimeout(()=>{$('barMsg').textContent=said;},0);
 }
 function won(){
-  const w=H(G.won.id),s=score(),p=points(P,w.gen,G.bred),m=MODS.filter(x=>on(x[0]));
+  const w=H(G.won.id),s=score(),p=points(P,w.gen,G.bred,outbred(G.herd,w.id)),m=MODS.filter(x=>on(x[0]));
   const less=[p.eg?`${50*p.eg} for ${pl(p.eg,'extra generation')}`:'',p.ef?`${Math.min(45,5*p.ef)} for ${pl(p.ef,'extra foal')}`:''].filter(Boolean).join(' and ');
-  open('Goal reached',`<div class="win"><h2>You bred the goal horse</h2><p class="big">${p.total} points</p><p>${P.par*100} for the level${less?', less '+less:''}${m.length?', then '+m.map(x=>`×${x[2]} for ${x[1].toLowerCase()}`).join(' and '):''}.</p><p>${esc(w.name)}, generation ${w.gen}. ${pl(G.bred,'foal')}, ${s.tries===1?'1 try':s.tries+' tries'}.${s.fresh?' That is your best on this puzzle.':` Your best on this puzzle is ${s.best.points}.`}</p></div><div class="pic">${horseSVG(w.g,coatName(w.g),w.id)}</div><p id="postNote" aria-live="polite"></p><div class="row mt"><button data-act="post" id="bPost" hidden></button></div><div class="row mt"><button class="go" data-act="again">Try the same herd again</button>${ui.mode==='endless'?'<button data-act="new">New puzzle</button>':''}</div>`);
+  open('Goal reached',`<div class="win"><h2>You bred the goal horse</h2><p class="big">${p.total} points</p><p>${P.par*100} for the level${less?', less '+less:''}${p.bonus?`, plus ${p.bonus} for no inbreeding`:''}${m.length?', then '+m.map(x=>`×${x[2]} for ${x[1].toLowerCase()}`).join(' and '):''}.</p><p>${esc(w.name)}, generation ${w.gen}. ${pl(G.bred,'foal')}, ${s.tries===1?'1 try':s.tries+' tries'}.${s.fresh?' That is your best on this puzzle.':` Your best on this puzzle is ${s.best.points}.`}</p></div><div class="pic">${horseSVG(w.g,coatName(w.g),w.id)}</div><p id="postNote" aria-live="polite"></p><div class="row mt"><button data-act="post" id="bPost" hidden></button></div><div class="row mt"><button class="go" data-act="again">Try the same herd again</button>${ui.mode==='endless'?'<button data-act="new">New puzzle</button>':''}</div>`);
   drawPost();
 }
 function sheet(id){
@@ -149,6 +151,7 @@ function rules(){open('Rules',`<ul>
 <li><b>Generations:</b> a foal is one generation past its later-generation parent, and the starting herd is 0. Foals can breed at once, and you can go back to older horses.</li>
 <li><b>Levels:</b> easy, medium and hard are the fewest generations the goal takes: 2, 3 or 4.</li>
 <li><b>Points:</b> 100 for each generation of par. You lose 50 for each generation over par and 5 for each foal over, up to 45 for foals.</li>
+<li><b>No inbreeding, +50 for each generation of par:</b> when no horse comes up twice in the goal's family tree. Every puzzle has enough starting horses for it: 4 on easy, 8 on medium, 16 on hard.</li>
 ${MODS.map(([k,n,x,t])=>`<li><b>${n}, ×${x}:</b> ${t}</li>`).join('\n')}
 <li><b>Several modifiers:</b> they multiply together, up to ×12.</li>
 <li><b>Reading a code:</b> in the goal's code, “any” means the second copy doesn't matter. A gene with no special copies is left out, and the full list is on the horse's page. Hidden lethal genes are in red.</li>

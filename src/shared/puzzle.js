@@ -24,12 +24,16 @@ function puzzle(level,index,mods){
     active:LOCI.map((_,l)=>l).filter(l=>l<2||pool.some(h=>h.g[l])),par:b.r,parFoals:sick?b.fs:b.f};
 }
 // The same puzzle gives the same names, so a finished game needs only its foals to be told again.
+// In Discord, the server's members come first (people), shuffled the same way for everyone in that server.
 const nameCache=new Map();
-function names(level,index){
-  const k=level+index;if(nameCache.has(k))return nameCache.get(k);
-  const r=mulberry(index*97+LV[level]+1),a=NAMES.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
-  nameCache.set(k,a);return a;
+function names(level,index,people=[]){
+  const k=level+index+'|'+people.join('|');if(nameCache.has(k))return nameCache.get(k);
+  const r=mulberry(index*97+LV[level]+1),mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+  const taken=new Set(people.map(n=>n.toLowerCase())),a=[...mix(people.slice()),...mix(NAMES.filter(n=>!taken.has(n.toLowerCase())))];
+  if(nameCache.size>500)nameCache.clear();nameCache.set(k,a);return a;
 }
+// Member names as the bot gets them, made safe and in a fixed order: one line, 24 letters at most, no repeats.
+const cleanNames=list=>{const seen=new Set(),out=[];for(const x of list){const n=String(x??'').normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,24).trim(),k=n.toLowerCase();if(n&&!seen.has(k)){seen.add(k);out.push(n);}}return out.sort();};
 // A starting horse whose genes match a foundation horse exactly takes that horse's name 
 // Each name is used once per puzzle, and which of several matches is picked depends on the puzzle.
 const BYCODE=new Map();for(const f of FOUNDERS){if(!BYCODE.has(f.horse))BYCODE.set(f.horse,[]);BYCODE.get(f.horse).push(f.name);}
@@ -40,7 +44,17 @@ function founderNames(level,index,pool){
   const out=codes.map(c=>{const free=(BYCODE.get(c)||[]).filter(n=>!used.has(n));if(!free.length)return null;const n=free[Math.floor(r()*free.length)];used.add(n);return n;});
   founderCache.set(k,out);return out;
 }
-const nameOf=(level,index,i,pool)=>{const f=pool&&i<pool.length&&founderNames(level,index,pool)[i];if(f)return f;const a=names(level,index);return a[i%a.length]+(i>=a.length?' '+(1+Math.floor(i/a.length)):'');};
+// The starting herd's names: founders where the genes match, the rest from the list. With member names, at least
+// one starting horse is always a member, even if a founder has to give up its name for it.
+const startCache=new Map();
+function startNames(level,index,pool,people=[]){
+  const k=level+index+'|'+pool.map(h=>h.sex+h.g.join('')).join(',')+'|'+people.join('|');if(startCache.has(k))return startCache.get(k);
+  const f=founderNames(level,index,pool),a=names(level,index,people);let n=0;
+  const out=pool.map((_,i)=>f[i]||a[n++]);
+  if(people.length&&!out.some(x=>people.includes(x)))out[out.length-1]=a[0];
+  if(startCache.size>500)startCache.clear();startCache.set(k,out);return out;
+}
+const nameOf=(level,index,i,pool,people)=>{if(pool&&i<pool.length)return startNames(level,index,pool,people)[i];const a=names(level,index,people);return a[i%a.length]+(i>=a.length?' '+(1+Math.floor(i/a.length)):'');};
 
 // A foal's name is a mashup of its parents' names (goofy on purpose).
 // Two-word names give one word from each parent; one-word names give the dam's first syllable and the rest of the
@@ -57,21 +71,24 @@ function foalName(dam,sire,used){
   for(let k=2;;k++){const n=c[0]+' '+(ROMAN[k]||k);if(!used.has(n))return n;}
 }
 
-// Points: 100 for each generation of par, less 50 for each generation over and 5 for each foal over (45 at most), times the modifiers.
-function points(P,gen,foals){
-  const eg=Math.max(0,gen-P.par),ef=Math.max(0,foals-P.parFoals),base=Math.max(10,P.par*100-50*eg-Math.min(45,5*ef));
-  return{base,eg,ef,total:base*times(P.mods)};
+// No inbreeding: no horse comes up twice in the goal's family tree. Every puzzle has 2^par starting horses, enough for it.
+function outbred(herd,id){const seen=new Set(),walk=i=>{if(seen.has(i))return false;seen.add(i);const h=herd[i];return h.dam==null||(walk(h.dam)&&walk(h.sire));};return walk(id);}
+// Points: 100 for each generation of par, less 50 for each generation over and 5 for each foal over (45 at most),
+// plus 50 for each generation of par when there's no inbreeding, times the modifiers.
+function points(P,gen,foals,ob=false){
+  const eg=Math.max(0,gen-P.par),ef=Math.max(0,foals-P.parFoals),bonus=ob?50*P.par:0,base=Math.max(10,P.par*100-50*eg-Math.min(45,5*ef))+bonus;
+  return{base,eg,ef,bonus,total:base*times(P.mods)};
 }
 
 // Plays a finished game again from its list of foals. Throws when something in it could not have happened.
 const MAX_FOALS=5000;
-function replay({level,index,mods,foals}){
+function replay({level,index,mods,foals},people=[]){
   const no=m=>{throw Object.assign(new Error(m),{bad:true});};
   if(!Object.hasOwn(LEVELS,level)||!Number.isInteger(index)||!BANK[level][index])no('no such puzzle');
   if(typeof mods!=='string'||modLetters(mods)!==mods)no('unknown modifiers');
   if(!Array.isArray(foals)||!foals.length||foals.length>MAX_FOALS)no('no foals');
   const P=puzzle(level,index,mods),goal=coatName(P.goal);
-  const herd=P.pool.map((h,i)=>({id:i,name:nameOf(level,index,i,P.pool),g:h.g,sex:h.sex,gen:0,dam:null,sire:null}));
+  const herd=P.pool.map((h,i)=>({id:i,name:nameOf(level,index,i,P.pool,people),g:h.g,sex:h.sex,gen:0,dam:null,sire:null}));
   foals.forEach((f,n)=>{
     if(!Array.isArray(f)||f.length!==4)no('foal '+n);
     const[dam,sire,sex,code]=f,a=Number.isInteger(dam)&&herd[dam],b=Number.isInteger(sire)&&herd[sire];
@@ -84,8 +101,8 @@ function replay({level,index,mods,foals}){
     herd.push({id:herd.length,name:foalName(a.name,b.name,new Set(herd.map(h=>h.name))),g,sex,gen:1+Math.max(a.gen,b.gen),dam,sire});
   });
   const w=herd[herd.length-1];
-  return{P,herd,winner:w,goal,foals:foals.length,points:points(P,w.gen,foals.length)};
+  return{P,herd,winner:w,goal,foals:foals.length,points:points(P,w.gen,foals.length,outbred(herd,w.id))};
 }
 
-export{LEVELS,MODS,BANK,MAX_FOALS,dec,dailyIndex,times,modLetters,puzzle,names,nameOf,foalName,points,replay,pl,cap};
+export{LEVELS,MODS,BANK,MAX_FOALS,dec,dailyIndex,times,modLetters,puzzle,names,cleanNames,nameOf,foalName,outbred,points,replay,pl,cap};
 export{LOCI,NL,geno,coatName,lostTo,vetIssues,matches,mulberry};

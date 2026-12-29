@@ -40,4 +40,5 @@ async function finish(g){
 const words={post:'Download the family tree',again:'Download it again',busy:'Drawing your family tree…',
   saved:'Your family tree is downloaded.',draw:'The family tree couldn\'t be drawn in this browser.',
   daily:'everyone gets the same puzzle until midnight where you are. Your games stay in this browser.'};
-export{store,today,connect,finish,scoresToday,openLink,words};
+const people=()=>[];
+export{store,today,connect,finish,scoresToday,openLink,words,people};

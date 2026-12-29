@@ -38,6 +38,16 @@ function discord({appId,clientSecret,botToken,fetch=globalThis.fetch}){
       try{const i=await call('game lookup',`/applications/${appId}/activity-instances/${encodeURIComponent(id)}`);return{users:i.users||[],channel:i.location?.channel_id||null,guild:i.location?.guild_id||null};}
       catch(e){if(e.status===404)return null;throw e;}
     },
+    // The display names of a server's members, for naming starting horses. Discord lists them only when the
+    // bot's Server Members Intent is on (Developer Portal > Bot); without it this fails and the made-up names stay.
+    async memberNames(guild){
+      if(!/^\d{1,25}$/.test(guild||''))return[];
+      const out=[];let after='0';
+      for(let n=0;n<10;n++){const a=await call('member list',`/guilds/${guild}/members?limit=1000&after=${after}`);
+        for(const m of a)if(m.user&&!m.user.bot)out.push({id:m.user.id,name:m.nick||m.user.global_name||m.user.username});
+        if(a.length<1000)break;after=a[a.length-1].user.id;}
+      return out;
+    },
     // Making a command under a name that exists updates it, so this is safe on every start.
     addCommand:c=>call('adding the command',`/applications/${appId}/commands`,{method:'POST',...json(c)}),
     postPicture(channel,message,png,filename,description){

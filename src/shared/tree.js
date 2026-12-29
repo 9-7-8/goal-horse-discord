@@ -39,7 +39,7 @@ function treeSVG(game,{puzzleName}){
   const head=`<rect width="${W}" height="${HEAD}" fill="#1f4a30"/>`
     +f(PAD,60,46,700,'Rokkitt','#fdfef9','start',`${winner.name}'s family tree`)
     +f(PAD,92,20,600,'Figtree','#d5e6c4','start',`${cap(coatName(winner.g))} ${winner.sex==='F'?'mare':'stallion'}`)
-    +f(PAD,120,17,400,'Figtree','#d5e6c4','start',puzzleName+(mods?'. '+mods:''))
+    +f(PAD,120,17,400,'Figtree','#d5e6c4','start',puzzleName+(mods?'. '+mods:'')+(points.bonus?'. No inbreeding':''))
     +f(W-PAD,66,50,700,'Rokkitt','#fdfef9','end',`${points.total} points`)
     +f(W-PAD,96,18,600,'Figtree','#d5e6c4','end',`${pl(winner.gen,'generation')}, par ${P.par}`)
     +f(W-PAD,121,18,600,'Figtree','#d5e6c4','end',`${pl(game.foals,'foal')} bred, par ${P.parFoals}`);
