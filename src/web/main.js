@@ -47,8 +47,13 @@ const foalSets=(o,c)=>LOCI.map((_,l)=>l<7?[0,1,2].filter(n=>c.ways.some(w=>w[0][
 function goalSets(){const nm=coatName(P.goal);
   return LOCI.map((_,l)=>l>6?[0]:[0,1,2].filter(n=>{if(l===6&&n===2)return false;const g=P.goal.slice();g[l]=n;return coatName(g)===nm;}));}
 function goalCode(){const st=goalSets();return P.active.filter(l=>l<7).map(l=>{const v=st[l];if(v.length===3)return `<span>any ${LOCI[l].name.toLowerCase()}</span>`;if(v.length===1)return v[0]===0&&l>1?'':`<span>${geno(l,v[0])}</span>`;return `<span>${v.includes(0)?LOCI[l].w:LOCI[l].v}/any</span>`;}).join('');}
+// Who a horse has had foals with, most recent partner first.
+const mates=h=>[...new Set(h.kids.slice().reverse().map(k=>{const c=H(k);return h.sex==='F'?c.sire:c.dam;}))];
+const matesText=h=>{const m=mates(h).map(i=>esc(H(i).name));return m.length>3?m.slice(0,3).join(', ')+' and '+(m.length-3)+' more':m.join(', ');};
+// When a horse of the other sex is picked, a horse already bred with it says so.
+const pairNote=h=>{const o=pick[h.sex==='F'?'M':'F'];return o!=null&&o!==h.id&&mates(h).includes(o)?`Already bred with ${esc(H(o).name)}`:'';};
 function card(h,small){const on=pick[h.sex]===h.id,mare=h.sex==='F';
-  return `<article class="card${on&&!small?' on':''}"><button class="see" data-see="${h.id}" aria-label="Open ${esc(h.name)}, ${coatName(h.g)} ${mare?'mare':'stallion'}">${horseSVG(h.g,coatName(h.g),h.id)}<div class="t"><b>${esc(h.name)}</b> <i>${mare?'mare':'stallion'}</i><div class="c">${cap(coatName(h.g))}</div><div class="m">${h.kids.length?pl(h.kids.length,'foal'):'No foals yet'}</div>${hidden(h)?'':codeOf(h.g)}${h.vet&&h.vet!=='clear'?`<div class="k">Right color, not healthy</div>`:''}${h.note?`<div class="m">Note: ${esc(h.note.slice(0,40))}${h.note.length>40?'…':''}</div>`:''}</div></button>${G.won?'':`<button class="pick" data-pick="${h.id}" aria-pressed="${on}">${on?'Picked':'Pick'}</button>`}</article>`;}
+  return `<article class="card${on&&!small?' on':''}"><button class="see" data-see="${h.id}" aria-label="Open ${esc(h.name)}, ${coatName(h.g)} ${mare?'mare':'stallion'}">${horseSVG(h.g,coatName(h.g),h.id)}<div class="t"><b>${esc(h.name)}</b> <i>${mare?'mare':'stallion'}</i><div class="c">${cap(coatName(h.g))}</div><div class="m">${h.kids.length?pl(h.kids.length,'foal')+' with '+matesText(h):'No foals yet'}</div><div class="k pw" data-pw="${h.id}">${pairNote(h)}</div>${hidden(h)?'':codeOf(h.g)}${h.vet&&h.vet!=='clear'?`<div class="k">Right color, not healthy</div>`:''}${h.note?`<div class="m">Note: ${esc(h.note.slice(0,40))}${h.note.length>40?'…':''}</div>`:''}</div></button>${G.won?'':`<button class="pick" data-pick="${h.id}" aria-pressed="${on}">${on?'Picked':'Pick'}</button>`}</article>`;}
 function render(){
   seg('mode',[['daily','Daily'],['endless','Endless']],ui.mode,v=>{ui.mode=v;saveUi();load();});
   seg('level',Object.entries(LEVELS).map(([k,[n,g]])=>[k,n+'<small>'+g+' generations</small>']),ui.level,v=>{ui.level=v;saveUi();load();});
@@ -68,12 +73,12 @@ function render(){
   $('herd').innerHTML=out||'<p>No horses to show with this filter.</p>';
   bar();
 }
-function marks(){document.querySelectorAll('#herd .pick').forEach(b=>{const h=H(+b.dataset.pick),on=pick[h.sex]===h.id;b.setAttribute('aria-pressed',on);b.textContent=on?'Picked':'Pick';b.closest('.card').classList.toggle('on',on);});}
+function marks(){document.querySelectorAll('#herd .pick').forEach(b=>{const h=H(+b.dataset.pick),on=pick[h.sex]===h.id;b.setAttribute('aria-pressed',on);b.textContent=on?'Picked':'Pick';b.closest('.card').classList.toggle('on',on);});document.querySelectorAll('#herd [data-pw]').forEach(d=>{d.innerHTML=pairNote(H(+d.dataset.pw));});}
 function bar(){
   for(const s of['F','M']){const h=pick[s]==null?null:H(pick[s]);$('s'+s).innerHTML=h?`<b>${esc(h.name)}</b>${cap(coatName(h.g))}`:`<b>${s==='F'?'Mare':'Stallion'}</b>Pick one above`;}
   const f=pick.F==null?null:H(pick.F),m=pick.M==null?null:H(pick.M),ok=f&&m&&!G.won;
   const rel=f&&m?related(f.id,m.id):null;
-  $('barMsg').textContent=G.won?'Goal reached.':ok?`Foals will be generation ${1+Math.max(f.gen,m.gen)}.${rel?' These two are related.':''}`:'Pick a mare and a stallion.';
+  $('barMsg').textContent=G.won?'Goal reached.':ok?`Foals will be generation ${1+Math.max(f.gen,m.gen)}.${rel?' These two are related.':''}${mates(f).includes(m.id)?' They have bred before.':''}`:'Pick a mare and a stallion.';
   $('bSee').disabled=!ok&&!G.won;$('bSee').textContent=G.won?'See your result':ok?`See ${pl(possible(f.g,m.g).coats.length,'possible coat')}`:'See possible foals';
 }
 // The goal stays in sight at the top of the breeding window (goal=true).
