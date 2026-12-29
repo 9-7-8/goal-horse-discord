@@ -1191,10 +1191,17 @@ var wrap = (words, max, lines) => {
 function treeSVG(game, { puzzleName }) {
   const { P, herd, winner, points: points2 } = game, shown = /* @__PURE__ */ new Set();
   let row = 0, depth = 0;
+  const leaves = /* @__PURE__ */ new Map(), count = (id) => {
+    const h = herd[id];
+    if (h.dam == null) return 1;
+    if (!leaves.has(id)) leaves.set(id, Math.min(1e6, count(h.sire) + count(h.dam)));
+    return leaves.get(id);
+  };
+  const once = count(winner.id) > 256;
   const lay = (id, d) => {
     const h = herd[id], n = { h, d };
     depth = Math.max(depth, d);
-    if (h.dam != null && shown.has(id)) n.again = true;
+    if (once && h.dam != null && shown.has(id)) n.again = true;
     if (h.dam != null && !n.again) {
       shown.add(id);
       n.sire = lay(h.sire, d + 1);
