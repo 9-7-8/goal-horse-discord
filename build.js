@@ -1,0 +1,17 @@
+import esbuild from 'esbuild';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=path.dirname(fileURLToPath(import.meta.url)),at=(...p)=>path.join(root,...p),dist=at('dist');
+for(const k of['data','.env'])if(fs.existsSync(at('dist',k)))throw Error('Move dist/'+k+' somewhere safe first. Building empties dist.');
+fs.rmSync(dist,{recursive:true,force:true});fs.mkdirSync(at('dist','web','fonts'),{recursive:true});fs.mkdirSync(at('dist','assets'),{recursive:true});
+const common={bundle:true,logLevel:'warning',legalComments:'linked'};
+await esbuild.build({...common,entryPoints:[at('src/web/main.js')],outfile:at('dist/web/app.js'),format:'iife',target:['chrome111','safari16.4'],minify:true});
+await esbuild.build({...common,entryPoints:[at('src/server/main.js')],outfile:at('dist/server.mjs'),format:'esm',platform:'node',target:'node20'});
+for(const f of['index.html','app.css'])fs.copyFileSync(at('src/web',f),at('dist/web',f));
+const pk=(...p)=>at('node_modules',...p);
+for(const[p,f]of[['rokkitt','rokkitt-latin-700-normal'],['figtree','figtree-latin-400-normal'],['figtree','figtree-latin-600-normal'],['figtree','figtree-latin-700-normal']])fs.copyFileSync(pk('@fontsource',p,'files',f+'.woff2'),at('dist/web/fonts',f+'.woff2'));
+for(const f of fs.readdirSync(at('fonts')))fs.copyFileSync(at('fonts',f),at('dist/assets',f));
+fs.copyFileSync(pk('@resvg/resvg-wasm/index_bg.wasm'),at('dist/assets/resvg.wasm'));
+fs.copyFileSync(at('.env.example'),at('dist/.env.example'));
+for(const f of fs.readdirSync(at('dist'),{recursive:true}))if(fs.statSync(at('dist',f)).isFile())console.log(f,fs.statSync(at('dist',f)).size);

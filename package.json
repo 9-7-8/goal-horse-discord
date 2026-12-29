@@ -1,0 +1,24 @@
+{
+  "name": "goal-horse-discord",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A horse breeding logic puzzle that opens inside Discord",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --test test/*.test.js",
+    "start": "node dist/server.mjs"
+  },
+  "devDependencies": {
+    "@discord/embedded-app-sdk": "^2.5.0",
+    "@fontsource/figtree": "^6.0.0",
+    "@fontsource/rokkitt": "^6.0.1",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0"
+  }
+}

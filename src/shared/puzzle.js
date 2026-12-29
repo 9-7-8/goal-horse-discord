@@ -1,0 +1,64 @@
+// The rules both sides share: which puzzle is up, what it is worth, and a check that a finished game is real.
+import {LOCI,NL,geno,coatName,lostTo,vetIssues,matches,mulberry} from './engine.js';
+import BANK from './bank.json' with {type:'json'};
+
+const LEVELS={easy:['Easy',2],medium:['Medium',3],hard:['Hard',4]};
+const MODS=[ // id, name, times, what it does
+  ['r','Random codes',3,'you pick only a foal\'s coat and sex, and its exact code falls by chance.'],
+  ['h','Hidden genetics',2,'the starting herd\'s and the goal\'s codes are hidden. With random codes on too, every code is hidden.'],
+  ['d','More disease',2,'the starting herd carries far more lethal genes, and the goal foal must be healthy.']];
+const NAMES='Juniper,Bramble,Clover,Thistle,Marigold,Fennel,Sorrel,Willow,Aspen,Hazel,Rowan,Sage,Linden,Yarrow,Tansy,Heather,Laurel,Poppy,Cedar,Maple,Alder,Bracken,Cricket,Sparrow,Wren,Lark,Finch,Magpie,Plover,Heron,Kestrel,Merlin,Osprey,Swift,Dapper,Biscuit,Pepper,Nutmeg,Cinnamon,Ginger,Saffron,Paprika,Treacle,Toffee,Pretzel,Waffle,Pumpkin,Acorn,Hickory,Walnut,Pecan,Almond,Quince,Damson,Cherry,Apricot,Fig,Olive,Barley,Oats,Rye,Millet,Harvest,Autumn,Winter,Solstice,Equinox,Comet,Orbit,Nova,Eclipse,Meteor,Lantern,Ember,Cinder,Flint,Slate,Granite,Pebble,Cobble,Quartz,Agate,Jasper,Garnet,Opal,Topaz,Pearl,Coral,Tide,Ripple,Brook,River,Delta,Harbor,Anchor,Compass,Voyage,Drift,Mist,Drizzle,Thunder,Zephyr,Gale,Breeze,Storm,Rainy,Puddle,Meadow,Prairie,Canyon,Mesa,Summit,Ridge,Valley,Fable,Riddle,Rhyme,Sonnet,Ballad,Waltz,Tango,Polka,Fiddle,Banjo,Cello,Piccolo,Tempo,Domino,Checkers,Puzzle,Rook,Bishop,Knight,Jubilee,Carnival,Ribbon,Velvet,Tweed,Denim,Calico,Gingham,Paisley,Button,Thimble,Bobbin'.split(',');
+const LV={easy:0,medium:1,hard:2};
+const pl=(n,w)=>n+' '+w+(n===1?'':'s'), cap=s=>s[0].toUpperCase()+s.slice(1);
+
+const dec=s=>[...s].map(Number);
+const dailyIndex=(level,day)=>Math.floor(mulberry((day*3+LV[level])*2654435761|0)()*BANK[level].length);
+const times=mods=>MODS.reduce((t,m)=>mods.includes(m[0])?t*m[2]:t,1);
+const modLetters=mods=>MODS.filter(m=>mods.includes(m[0])).map(m=>m[0]).join('');
+
+function puzzle(level,index,mods){
+  const b=BANK[level][index],sick=mods.includes('d'),pool=(sick?b.s:b.p).map(s=>({sex:s[0],g:dec(s.slice(1))}));
+  return{level,index,mods,healthy:sick,random:mods.includes('r'),hidden:mods.includes('h'),goal:dec(b.g),pool,
+    active:LOCI.map((_,l)=>l).filter(l=>l<2||pool.some(h=>h.g[l])),par:b.r,parFoals:sick?b.fs:b.f};
+}
+// The same puzzle gives the same names, so a finished game needs only its foals to be told again.
+const nameCache=new Map();
+function names(level,index){
+  const k=level+index;if(nameCache.has(k))return nameCache.get(k);
+  const r=mulberry(index*97+LV[level]+1),a=NAMES.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  nameCache.set(k,a);return a;
+}
+const nameOf=(level,index,i)=>{const a=names(level,index);return a[i%a.length]+(i>=a.length?' '+(1+Math.floor(i/a.length)):'');};
+
+// Points: 100 for each generation of par, less 50 for each generation over and 5 for each foal over (45 at most), times the modifiers.
+function points(P,gen,foals){
+  const eg=Math.max(0,gen-P.par),ef=Math.max(0,foals-P.parFoals),base=Math.max(10,P.par*100-50*eg-Math.min(45,5*ef));
+  return{base,eg,ef,total:base*times(P.mods)};
+}
+
+// Plays a finished game again from its list of foals. Throws when something in it could not have happened.
+const MAX_FOALS=5000;
+function replay({level,index,mods,foals}){
+  const no=m=>{throw Object.assign(new Error(m),{bad:true});};
+  if(!Object.hasOwn(LEVELS,level)||!Number.isInteger(index)||!BANK[level][index])no('no such puzzle');
+  if(typeof mods!=='string'||modLetters(mods)!==mods)no('unknown modifiers');
+  if(!Array.isArray(foals)||!foals.length||foals.length>MAX_FOALS)no('no foals');
+  const P=puzzle(level,index,mods),goal=coatName(P.goal);
+  const herd=P.pool.map((h,i)=>({id:i,name:nameOf(level,index,i),g:h.g,sex:h.sex,gen:0,dam:null,sire:null}));
+  foals.forEach((f,n)=>{
+    if(!Array.isArray(f)||f.length!==4)no('foal '+n);
+    const[dam,sire,sex,code]=f,a=Number.isInteger(dam)&&herd[dam],b=Number.isInteger(sire)&&herd[sire];
+    if(!a||!b||a.sex!=='F'||b.sex!=='M'||(sex!=='F'&&sex!=='M')||typeof code!=='string'||!/^[012]+$/.test(code)||code.length!==NL)no('foal '+n);
+    const g=dec(code);
+    for(let l=0;l<NL;l++){const lo=(a.g[l]===2)+(b.g[l]===2),hi=(a.g[l]>0)+(b.g[l]>0);if(g[l]<lo||g[l]>hi)no('foal '+n+' cannot come from its parents');}
+    if(lostTo(g))no('foal '+n+' would have been lost');
+    const won=matches(g,goal,P.healthy);
+    if(won!==(n===foals.length-1))no(won?'the goal came earlier':'the goal was not reached');
+    herd.push({id:herd.length,name:nameOf(level,index,herd.length),g,sex,gen:1+Math.max(a.gen,b.gen),dam,sire});
+  });
+  const w=herd[herd.length-1];
+  return{P,herd,winner:w,goal,foals:foals.length,points:points(P,w.gen,foals.length)};
+}
+
+export{LEVELS,MODS,BANK,MAX_FOALS,dec,dailyIndex,times,modLetters,puzzle,names,nameOf,points,replay,pl,cap};
+export{LOCI,NL,geno,coatName,lostTo,vetIssues,matches,mulberry};
