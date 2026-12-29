@@ -1,6 +1,8 @@
 // The rules both sides share: which puzzle is up, what it is worth, and a check that a finished game is real.
 import {LOCI,NL,geno,coatName,lostTo,vetIssues,matches,mulberry} from './engine.js';
 import BANK from './bank.json' with {type:'json'};
+// Famous horses from github.com/9-7-8/foundation-horses (puzzle/foundation.json), by their genes in the puzzle's code.
+import FOUNDERS from './founders.json' with {type:'json'};
 
 const LEVELS={easy:['Easy',2],medium:['Medium',3],hard:['Hard',4]};
 const MODS=[ // id, name, times, what it does
@@ -28,7 +30,17 @@ function names(level,index){
   const r=mulberry(index*97+LV[level]+1),a=NAMES.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
   nameCache.set(k,a);return a;
 }
-const nameOf=(level,index,i)=>{const a=names(level,index);return a[i%a.length]+(i>=a.length?' '+(1+Math.floor(i/a.length)):'');};
+// A starting horse whose genes match a foundation horse exactly takes that horse's name (Isabel, 2026-12-29).
+// Each name is used once per puzzle, and which of several matches is picked depends on the puzzle.
+const BYCODE=new Map();for(const f of FOUNDERS){if(!BYCODE.has(f.horse))BYCODE.set(f.horse,[]);BYCODE.get(f.horse).push(f.name);}
+const founderCache=new Map();
+function founderNames(level,index,pool){
+  const codes=pool.map(h=>h.sex+h.g.join('')),k=level+index+':'+codes.join(',');if(founderCache.has(k))return founderCache.get(k);
+  const r=mulberry(index*131+LV[level]+7),used=new Set();
+  const out=codes.map(c=>{const free=(BYCODE.get(c)||[]).filter(n=>!used.has(n));if(!free.length)return null;const n=free[Math.floor(r()*free.length)];used.add(n);return n;});
+  founderCache.set(k,out);return out;
+}
+const nameOf=(level,index,i,pool)=>{const f=pool&&i<pool.length&&founderNames(level,index,pool)[i];if(f)return f;const a=names(level,index);return a[i%a.length]+(i>=a.length?' '+(1+Math.floor(i/a.length)):'');};
 
 // Points: 100 for each generation of par, less 50 for each generation over and 5 for each foal over (45 at most), times the modifiers.
 function points(P,gen,foals){
@@ -44,7 +56,7 @@ function replay({level,index,mods,foals}){
   if(typeof mods!=='string'||modLetters(mods)!==mods)no('unknown modifiers');
   if(!Array.isArray(foals)||!foals.length||foals.length>MAX_FOALS)no('no foals');
   const P=puzzle(level,index,mods),goal=coatName(P.goal);
-  const herd=P.pool.map((h,i)=>({id:i,name:nameOf(level,index,i),g:h.g,sex:h.sex,gen:0,dam:null,sire:null}));
+  const herd=P.pool.map((h,i)=>({id:i,name:nameOf(level,index,i,P.pool),g:h.g,sex:h.sex,gen:0,dam:null,sire:null}));
   foals.forEach((f,n)=>{
     if(!Array.isArray(f)||f.length!==4)no('foal '+n);
     const[dam,sire,sex,code]=f,a=Number.isInteger(dam)&&herd[dam],b=Number.isInteger(sire)&&herd[sire];
@@ -54,7 +66,7 @@ function replay({level,index,mods,foals}){
     if(lostTo(g))no('foal '+n+' would have been lost');
     const won=matches(g,goal,P.healthy);
     if(won!==(n===foals.length-1))no(won?'the goal came earlier':'the goal was not reached');
-    herd.push({id:herd.length,name:nameOf(level,index,herd.length),g,sex,gen:1+Math.max(a.gen,b.gen),dam,sire});
+    herd.push({id:herd.length,name:nameOf(level,index,herd.length,P.pool),g,sex,gen:1+Math.max(a.gen,b.gen),dam,sire});
   });
   const w=herd[herd.length-1];
   return{P,herd,winner:w,goal,foals:foals.length,points:points(P,w.gen,foals.length)};

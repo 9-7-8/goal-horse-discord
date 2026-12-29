@@ -392,6 +392,160 @@ var bank_default = {
   ]
 };
 
+// src/shared/founders.json
+var founders_default = [
+  { name: "Admire Groove", horse: "F00000000000" },
+  { name: "Admire Vega", horse: "M00000000000" },
+  { name: "Agnes Digital", horse: "M20000000000" },
+  { name: "Agnes Tachyon", horse: "M20000000000" },
+  { name: "Air Groove", horse: "F00000000000" },
+  { name: "Air Messiah", horse: "F00000000000" },
+  { name: "Almond Eye", horse: "F10000000000" },
+  { name: "Aston Machan", horse: "F00000000000" },
+  { name: "Bamboo Memory", horse: "M20000000000" },
+  { name: "Bandit's Pinto", horse: "M02000100000" },
+  { name: "Believe", horse: "F00000000000" },
+  { name: "Biko Pegasus", horse: "M00000000000" },
+  { name: "Black Allan", horse: "M12000000000" },
+  { name: "Black Gold", horse: "M02000000000" },
+  { name: "Black Jack", horse: "M02000000000" },
+  { name: "Blast Onepiece", horse: "M00000000000" },
+  { name: "Bonecrusher", horse: "M20000000000" },
+  { name: "Bubble Gum Fellow", horse: "M00000000000" },
+  { name: "Bucephalus", horse: "M02000000000" },
+  { name: "Burmese", horse: "F02000000000" },
+  { name: "Buttermilk", horse: "M00100000000" },
+  { name: "Byerley Turk", horse: "M02000000000" },
+  { name: "Casino Drive", horse: "M20000000000" },
+  { name: "Cass Ole", horse: "M02000000000" },
+  { name: "Cheval Grand", horse: "M20000000000" },
+  { name: "Chingadero", horse: "M02200000000" },
+  { name: "Cloud", horse: "M21100000000" },
+  { name: "Comanche", horse: "M00001000000" },
+  { name: "Copano Rickey", horse: "M20000000000" },
+  { name: "Copenhagen", horse: "M20000000000" },
+  { name: "Curren Bouquetd'or", horse: "F00000000000" },
+  { name: "Daiwa Scarlet", horse: "F20000000000" },
+  { name: "Dan", horse: "M21010000000" },
+  { name: "Dantsu Flame", horse: "M00000000000" },
+  { name: "Daring Heart", horse: "F20000000000" },
+  { name: "Darley Arabian", horse: "M00000000000" },
+  { name: "Dawnglo", horse: "F20100000000" },
+  { name: "Duramente", horse: "M00000000000" },
+  { name: "Durandal", horse: "M20000000000" },
+  { name: "Eclipse", horse: "M20000000000" },
+  { name: "Efforia", horse: "M00000000000" },
+  { name: "Electrum", horse: "M21200000000" },
+  { name: "Espoir City", horse: "M20000000000" },
+  { name: "Figure", horse: "M00000000000" },
+  { name: "Fine Motion", horse: "F00000000000" },
+  { name: "Forever Young", horse: "M00000000000" },
+  { name: "Foxton Smokey Dawn", horse: "F02010000000" },
+  { name: "Furioso", horse: "M20000000000" },
+  { name: "Fusaichi Pandora", horse: "F20000000000" },
+  { name: "Gentildonna", horse: "F00000000000" },
+  { name: "Godolphin Arabian", horse: "M00000000000" },
+  { name: "Gold City", horse: "M20000000000" },
+  { name: "Goldsmith Maid", horse: "F00000000000" },
+  { name: "Gran Alegria", horse: "F00000000000" },
+  { name: "Grass Wonder", horse: "M20000000000" },
+  { name: "Haager", horse: "F01100000000" },
+  { name: "Haiseiko", horse: "M00000000000" },
+  { name: "Hambletonian 10", horse: "M00000000000" },
+  { name: "Haru Urara", horse: "F00000000000" },
+  { name: "Hokko Tarumae", horse: "M00000000000" },
+  { name: "Hollywood Dun It", horse: "M00001000000" },
+  { name: "Ikuno Dictus", horse: "F20000000000" },
+  { name: "Inari One", horse: "M00000000000" },
+  { name: "Jungle Pocket", horse: "M00000000000" },
+  { name: "Kawakami Princess", horse: "F00000000000" },
+  { name: "King Halo", horse: "M00000000000" },
+  { name: "Kitasan Black", horse: "M00000000000" },
+  { name: "K.S. Miracle", horse: "M00000000000" },
+  { name: "Little Sorrel", horse: "M20000000000" },
+  { name: "Loves Only You", horse: "F00000000000" },
+  { name: "Lucky Lilac", horse: "F20000000000" },
+  { name: "Luellen", horse: "F12100000000" },
+  { name: "Man o' War", horse: "M20000000000" },
+  { name: "Marche Lorraine", horse: "F10000000000" },
+  { name: "Maruzensky", horse: "M00000000000" },
+  { name: "Matikanefukukitaru", horse: "M20000000000" },
+  { name: "Matikanetannhauser", horse: "M20000000000" },
+  { name: "Mayano Top Gun", horse: "M20000000000" },
+  { name: "Meisho Doto", horse: "M00000000000" },
+  { name: "Mejiro Bright", horse: "M00000000000" },
+  { name: "Mejiro Dober", horse: "F00000000000" },
+  { name: "Mejiro Palmer", horse: "M00000000000" },
+  { name: "Mejiro Ryan", horse: "M00000000000" },
+  { name: "Melekush", horse: "M00100000000" },
+  { name: "Meste\xC3\xB1o", horse: "M00001000000" },
+  { name: "Mihono Bourbon", horse: "M20000000000" },
+  { name: "Mister Ed", horse: "M20100000000" },
+  { name: "Misty", horse: "F21100100000" },
+  { name: "Montjeu", horse: "M00000000000" },
+  { name: "Moon Madness", horse: "M00000000000" },
+  { name: "Narita Taishin", horse: "M00000000000" },
+  { name: "Nice Nature", horse: "M00000000000" },
+  { name: "Nippo Teio", horse: "M00000000000" },
+  { name: "Nj\xC3\xA5l", horse: "M00002000000" },
+  { name: "No Reason", horse: "M00000000000" },
+  { name: "North Flight", horse: "F00000000000" },
+  { name: "Painted Joe", horse: "M02000100000" },
+  { name: "Pay the Butler", horse: "M00000000000" },
+  { name: "Pendleton Buck Missy", horse: "F02101000000" },
+  { name: "Phantom", horse: "F12100100000" },
+  { name: "Phar Lap", horse: "M20000000000" },
+  { name: "Pied Piper", horse: "M20000100000" },
+  { name: "Regret", horse: "F20000000000" },
+  { name: "Rhein Kraft", horse: "F00000000000" },
+  { name: "Royce and Royce", horse: "M00000000000" },
+  { name: "Rugger Black", horse: "M00000000000" },
+  { name: "Sakura Bakushin O", horse: "M00000000000" },
+  { name: "Sakura Chitose O", horse: "M00000000000" },
+  { name: "Sakura Chiyono O", horse: "M00000000000" },
+  { name: "Samson Big", horse: "M00000000000" },
+  { name: "Satono Crown", horse: "M00000000000" },
+  { name: "Satono Diamond", horse: "M00000000000" },
+  { name: "Seabiscuit", horse: "M00000000000" },
+  { name: "Secretariat", horse: "M20000000000" },
+  { name: "Seeking the Pearl", horse: "F00000000000" },
+  { name: "Sergeant Reckless", horse: "F20000000000" },
+  { name: "Shinko Windy", horse: "M20000000000" },
+  { name: "Silence Suzuka", horse: "M20000000000" },
+  { name: "Sirius Symboli", horse: "M00000000000" },
+  { name: "Smart Falcon", horse: "M20000000000" },
+  { name: "Still in Love", horse: "F20000000000" },
+  { name: "Stormwashed", horse: "M02001000000" },
+  { name: "Stormy", horse: "F20000100000" },
+  { name: "Super Creek", horse: "M00000000000" },
+  { name: "Sweep Tosho", horse: "F00000000000" },
+  { name: "Taiki Shuttle", horse: "M20000000000" },
+  { name: "Tanino Gimlet", horse: "M00000000000" },
+  { name: "Tap Dance City", horse: "M00000000000" },
+  { name: "Titleholder", horse: "M00000000000" },
+  { name: "T.M. Opera O", horse: "M20000000000" },
+  { name: "Tokai Teio", horse: "M00000000000" },
+  { name: "Tosen Jordan", horse: "M00000000000" },
+  { name: "Transcend", horse: "M00000000000" },
+  { name: "Trigger", horse: "M20100000000" },
+  { name: "Twin Bee", horse: "F20000000000" },
+  { name: "Twin Turbo", horse: "M00000000000" },
+  { name: "Unconventional", horse: "M00010000000" },
+  { name: "Universal Platinum", horse: "M00200000000" },
+  { name: "Verxina", horse: "F02000000000" },
+  { name: "Vivlos", horse: "F02000000000" },
+  { name: "Vodka", horse: "F00000000000" },
+  { name: "War Paint", horse: "M21000010000" },
+  { name: "Win Marilyn", horse: "F20000000000" },
+  { name: "Win Variation", horse: "M00000000000" },
+  { name: "Wonder Acute", horse: "M00000000000" },
+  { name: "Yaeno Muteki", horse: "M20000000000" },
+  { name: "Yamanin Zephyr", horse: "M00000000000" },
+  { name: "Yanardag", horse: "M00100000000" },
+  { name: "Yellow Mount", horse: "M20001010000" },
+  { name: "Yukino Bijin", horse: "F20000000000" }
+];
+
 // src/shared/puzzle.js
 var LEVELS = { easy: ["Easy", 2], medium: ["Medium", 3], hard: ["Hard", 4] };
 var MODS = [
@@ -436,7 +590,29 @@ function names(level, index) {
   nameCache.set(k, a);
   return a;
 }
-var nameOf = (level, index, i) => {
+var BYCODE = /* @__PURE__ */ new Map();
+for (const f of founders_default) {
+  if (!BYCODE.has(f.horse)) BYCODE.set(f.horse, []);
+  BYCODE.get(f.horse).push(f.name);
+}
+var founderCache = /* @__PURE__ */ new Map();
+function founderNames(level, index, pool) {
+  const codes = pool.map((h) => h.sex + h.g.join("")), k = level + index + ":" + codes.join(",");
+  if (founderCache.has(k)) return founderCache.get(k);
+  const r = mulberry(index * 131 + LV[level] + 7), used = /* @__PURE__ */ new Set();
+  const out = codes.map((c) => {
+    const free = (BYCODE.get(c) || []).filter((n2) => !used.has(n2));
+    if (!free.length) return null;
+    const n = free[Math.floor(r() * free.length)];
+    used.add(n);
+    return n;
+  });
+  founderCache.set(k, out);
+  return out;
+}
+var nameOf = (level, index, i, pool) => {
+  const f = pool && i < pool.length && founderNames(level, index, pool)[i];
+  if (f) return f;
   const a = names(level, index);
   return a[i % a.length] + (i >= a.length ? " " + (1 + Math.floor(i / a.length)) : "");
 };
@@ -453,7 +629,7 @@ function replay({ level, index, mods, foals }) {
   if (typeof mods !== "string" || modLetters(mods) !== mods) no("unknown modifiers");
   if (!Array.isArray(foals) || !foals.length || foals.length > MAX_FOALS) no("no foals");
   const P = puzzle(level, index, mods), goal = coatName(P.goal);
-  const herd = P.pool.map((h, i) => ({ id: i, name: nameOf(level, index, i), g: h.g, sex: h.sex, gen: 0, dam: null, sire: null }));
+  const herd = P.pool.map((h, i) => ({ id: i, name: nameOf(level, index, i, P.pool), g: h.g, sex: h.sex, gen: 0, dam: null, sire: null }));
   foals.forEach((f, n) => {
     if (!Array.isArray(f) || f.length !== 4) no("foal " + n);
     const [dam, sire, sex, code] = f, a = Number.isInteger(dam) && herd[dam], b = Number.isInteger(sire) && herd[sire];
@@ -466,7 +642,7 @@ function replay({ level, index, mods, foals }) {
     if (lostTo(g)) no("foal " + n + " would have been lost");
     const won = matches(g, goal, P.healthy);
     if (won !== (n === foals.length - 1)) no(won ? "the goal came earlier" : "the goal was not reached");
-    herd.push({ id: herd.length, name: nameOf(level, index, herd.length), g, sex, gen: 1 + Math.max(a.gen, b.gen), dam, sire });
+    herd.push({ id: herd.length, name: nameOf(level, index, herd.length, P.pool), g, sex, gen: 1 + Math.max(a.gen, b.gen), dam, sire });
   });
   const w = herd[herd.length - 1];
   return { P, herd, winner: w, goal, foals: foals.length, points: points(P, w.gen, foals.length) };

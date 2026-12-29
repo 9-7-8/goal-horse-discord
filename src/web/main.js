@@ -17,7 +17,7 @@ let P=null;
 const know=()=>store.get('know.'+key())||{notes:{}};          // kept for the starting herd across tries
 function fresh(){
   const k=know();
-  post='';G={herd:P.pool.map((h,i)=>({id:i,name:nameOf(ui.level,curIndex(),i),g:h.g,sex:h.sex,gen:0,dam:null,sire:null,kids:[],shares:{},note:k.notes[i]||''})),bred:0,won:null,day:onDay};
+  post='';G={herd:P.pool.map((h,i)=>({id:i,name:nameOf(ui.level,curIndex(),i,P.pool),g:h.g,sex:h.sex,gen:0,dam:null,sire:null,kids:[],shares:{},note:k.notes[i]||''})),bred:0,won:null,day:onDay};
   pick={F:null,M:null};
 }
 const gameKey=()=>'game.'+key()+modKey();
@@ -98,7 +98,7 @@ function take(name,sex,chosen){
   const f=H(pick.F),m=H(pick.M);if(!f||!m||G.won)return;
   const s=score();if(G.bred===0){s.tries++;store.set(scoreKey(),s);}
   const g=chosen||drawFoal(possible(f.g,m.g),name,Math.random);G.bred++;
-  const h={id:G.herd.length,name:nameOf(ui.level,curIndex(),G.herd.length),g,sex,gen:1+Math.max(f.gen,m.gen),dam:f.id,sire:m.id,kids:[],shares:{},note:''};
+  const h={id:G.herd.length,name:nameOf(ui.level,curIndex(),G.herd.length,P.pool),g,sex,gen:1+Math.max(f.gen,m.gen),dam:f.id,sire:m.id,kids:[],shares:{},note:''};
   const goal=coatName(P.goal);if(P.healthy&&name===goal)h.vet=vetIssues(g).join(', ')||'clear';
   G.herd.push(h);f.kids.push(h.id);m.kids.push(h.id);
   if(matches(g,goal,P.healthy)){
