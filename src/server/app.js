@@ -2,7 +2,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHmac,createHash,timingSafeEqual} from 'node:crypto';
-import {BANK_ID,replay,cleanNames,dailyIndex,LEVELS,MODS,pl,cap} from '../shared/puzzle.js';
+import {BANK_ID,BANK,replay,cleanNames,dailyIndex,LEVELS,MODS,pl,cap} from '../shared/puzzle.js';
+import {questsFor,questText,questsDone,streakOf} from '../shared/quests.js';
 import {signed,keyFrom} from './discord.js';
 import {treePNG} from './picture.js';
 
@@ -16,6 +17,15 @@ function dayIn(tz,now=Date.now()){
   const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'}).formatToParts(now).map(x=>[x.type,+x.value]));
   return{day:Date.UTC(p.year,p.month-1,p.day)/864e5,left:864e5-(p.hour*3600+p.minute*60+p.second)*1000};
 }
+// The all-time board: each player's daily bests from this puzzle bank, summed over every day. Ranked by points.
+// over: the fewest generations over par in any win (0 is at par). Names are the newest a player played under.
+function sumDays(today){return m=>{const by=new Map();
+  for(const[day,b]of m)for(const l of Object.keys(LEVELS))for(const[p,s]of Object.entries(b[l]||{})){if(s.bank!==BANK_ID)continue;
+    const r=by.get(p)||{id:p,name:s.name,points:0,wins:0,over:null,days:new Set(),at:-1};by.set(p,r);
+    r.points+=s.points;r.wins++;r.days.add(day);if((s.at||0)>=r.at){r.at=s.at||0;r.name=s.name;}
+    const par=BANK[l][dailyIndex(l,day)]?.r;if(par&&Number.isInteger(s.gen)&&(r.over==null||s.gen-par<r.over))r.over=Math.max(0,s.gen-par);}
+  return[...by.values()].map(r=>({id:r.id,name:r.name,points:r.points,wins:r.wins,over:r.over,streak:streakOf(r.days,today).days}))
+    .sort((a,c)=>c.points-a.points||c.wins-a.wins||a.name.localeCompare(c.name));};}
 const dayName=d=>new Date(d*864e5).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
 
 function app(cfg,{discord,store,log=console.log,now=Date.now}){
@@ -70,7 +80,17 @@ function app(cfg,{discord,store,log=console.log,now=Date.now}){
   }
   async function standings({id,guild},res){
     const{day}=dayIn(cfg.timeZone,now()),b=guild?await store.board(guild,day):{};
-    send(res,200,{day,scores:Object.fromEntries(Object.keys(LEVELS).map(l=>[l,Object.entries(b[l]||{}).filter(([,s])=>s.bank===BANK_ID).map(([p,s])=>({name:s.name,points:s.points,gen:s.gen,foals:s.foals,at:s.at,you:p===id})).sort((a,c)=>c.points-a.points||a.at-c.at)]))});
+    const out={day,scores:Object.fromEntries(Object.keys(LEVELS).map(l=>[l,Object.entries(b[l]||{}).filter(([,s])=>s.bank===BANK_ID).map(([p,s])=>({name:s.name,points:s.points,gen:s.gen,foals:s.foals,at:s.at,you:p===id})).sort((a,c)=>c.points-a.points||a.at-c.at)]))};
+    // Your daily streak in this server and today's side quests (badges, never part of a score).
+    if(guild){const u=await store.read(id),q=u.quests?.[guild];
+      out.me={streak:streakOf(u.daily?.[guild]||[],day),quests:questsFor(day).map(k=>({id:k,text:questText(k),done:!!(q&&q.day===day&&q.done.includes(k))}))};}
+    send(res,200,out);
+  }
+  async function allTime({id,guild},res){
+    const{day}=dayIn(cfg.timeZone,now());if(!guild)return send(res,200,{day,players:0,rows:[],you:null});
+    const all=await store.allTime(guild,day,sumDays(day)),row=(r,i)=>({rank:i+1,name:r.name,points:r.points,wins:r.wins,over:r.over,streak:r.streak,you:r.id===id});
+    const me=all.findIndex(r=>r.id===id);
+    send(res,200,{day,players:all.length,rows:all.slice(0,10).map(row),you:me>=10?row(all[me],me):null});
   }
   async function finish({id,guild},req,res){
     if(slow(id,12,60_000))return send(res,429,{error:'slow down'});
@@ -81,6 +101,12 @@ function app(cfg,{discord,store,log=console.log,now=Date.now}){
       const k=daily?`day.${b.day}.${P.level}`:P.level+'.'+P.index,old=u.best[k]?.bank===BANK_ID?u.best[k]:null,better=!old||points.total>old.points,r={points:points.total,better,posted:false};
       if(better)u.best[k]={points:points.total,gen:winner.gen,foals,mods:P.mods,at:now(),bank:BANK_ID};
       if(daily&&guild)await store.enter(guild,b.day,P.level,id,{name:u.name||'Player',points:points.total,gen:winner.gen,foals,mods:P.mods,at:now(),bank:BANK_ID});
+      // The streak (days with a daily win, per server) and today's side quests. Neither touches the points.
+      if(guild){
+        if(daily){const a=(u.daily??={})[guild]??=[];if(!a.includes(b.day)){a.push(b.day);a.sort((x,y)=>x-y);if(a.length>400)a.splice(0,a.length-400);}}
+        const was=u.quests?.[guild],q=was&&was.day===today?was:{day:today,done:[]};
+        r.quests=questsDone(game,today).filter(k=>!q.done.includes(k));q.done.push(...r.quests);(u.quests??={})[guild]=q;
+      }
       let channel='dev';
       if(!cfg.dev){
         let i;try{i=await discord.instance(b.instanceId);}catch(e){log(e.message);return{...r,why:'discord'};}
@@ -107,6 +133,7 @@ function app(cfg,{discord,store,log=console.log,now=Date.now}){
         if(p==='/api/config')return send(res,200,{appId:cfg.appId,dev:!!cfg.dev});
         if(p==='/api/day')return send(res,200,dayIn(cfg.timeZone,now()));
         if(p==='/api/today'){const who=player(req);return who?await standings(who,res):send(res,401,{error:'signed out'});}
+        if(p==='/api/board'){const who=player(req);return who?await allTime(who,res):send(res,401,{error:'signed out'});}
         const f=files.get(p==='/'?'/index.html':p);if(!f)return send(res,404,{error:'not here'});
         const h={'Content-Type':f.type,'Cache-Control':p.startsWith('/fonts/')?'public, max-age=604800':'no-cache',ETag:f.tag,'X-Content-Type-Options':'nosniff'};
         if(req.headers['if-none-match']===f.tag){res.writeHead(304,h);return res.end();}

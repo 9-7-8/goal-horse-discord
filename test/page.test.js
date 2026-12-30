@@ -15,17 +15,20 @@ async function up(o={}){
   await new Promise(r=>s.listen(0,'127.0.0.1',r));return{posts,base:'http://127.0.0.1:'+s.address().port,data,wins:[],down(){this.wins.forEach(w=>w.close());s.closeAllConnections();s.close();}};
 }
 const FRAME='?frame_id=f1&instance_id=i-1-gc-8-9&platform=mobile&guild_id=8&channel_id=9';
-function page(x,{seed=1,query=FRAME,deny=false}={}){
+function page(x,{seed=1,query=FRAME,deny=false,reduce=false}={}){
   const errs=[],asked=[],vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!/stylesheet|css/i.test(e.message))errs.push(e.message);});vc.on('error',(...a)=>errs.push(String(a[0])));
   const d=new JSDOM(html,{runScripts:'outside-only',url:'https://555.discordsays.com/'+query,referrer:'https://discord.com/',virtualConsole:vc,pretendToBeVisual:true}),w=d.window;
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+  // jsdom draws no canvas: a stand-in 2D context counts how often the page asks for one (the effects' particles)
+  const fx={canvases:0,buzz:[]};w.HTMLCanvasElement.prototype.getContext=function(){fx.canvases++;return new Proxy({},{get:(t,k)=>k in t?t[k]:()=>{}});};
+  w.navigator.vibrate=p=>{fx.buzz.push(Array.from(p));return true;};if(reduce)w.matchMedia=q=>({matches:/reduce/.test(q),media:q,addEventListener(){}});
   w.scrollTo=()=>{};w.Math.random=mulberry(seed);w.structuredClone=v=>JSON.parse(JSON.stringify(v));w.fetch=(u,o)=>{asked.push(u);return fetch(x.base+u,o);};
   // The Discord side of the frame: says hello, then answers commands.
   const reply=m=>setTimeout(()=>w.dispatchEvent(new w.MessageEvent('message',{data:JSON.parse(JSON.stringify(m)),origin:'https://discord.com',source:w})),0),cmds=[];
   Object.defineProperty(w,'parent',{value:{opener:null,postMessage([op,p]){
     if(op===0)reply([1,{cmd:'DISPATCH',evt:'READY',nonce:null,data:{v:1,config:{cdn_host:'cdn.discordapp.com',api_endpoint:'//discord.com/api',environment:'production'}}}]);
     else if(op===1){cmds.push(p);reply([1,p.cmd==='AUTHORIZE'?(deny?{cmd:p.cmd,evt:'ERROR',nonce:p.nonce,data:{code:4009,message:'no'}}:{cmd:p.cmd,evt:null,nonce:p.nonce,data:{code:'code-from-discord'}}):{cmd:p.cmd,evt:null,nonce:p.nonce,data:{opened:true}}]);}}}});
-  globalThis.dbg=()=>JSON.stringify([w.document.getElementById('gateMsg').textContent,errs,cmds,asked]);x.wins.push(w);w.eval(code);return{w,D:w.document,errs,cmds,asked,ready:()=>until(()=>!w.document.getElementById('game').hidden,'the game to open')};
+  globalThis.dbg=()=>JSON.stringify([w.document.getElementById('gateMsg').textContent,errs,cmds,asked]);x.wins.push(w);w.eval(code);return{w,D:w.document,errs,cmds,asked,fx,ready:()=>until(()=>!w.document.getElementById('game').hidden,'the game to open')};
 }
 const press=(D,s)=>{const b=typeof s==='string'?D.querySelector(s):s;assert.ok(b,'no '+s);assert.ok(!b.disabled,'disabled '+s);b.click();};
 // Follows the computer's plan (test/solver.js) through the page's own buttons. Each foal in the plan is bred once.
@@ -189,4 +192,79 @@ test('outside Discord, or when sign-in is refused, it says what to do',async()=>
   const x=await up();try{
     const p=page(x,{query:''});await until(()=>/type \/steedle/.test(p.D.getElementById('gateMsg').textContent),'the note');assert.ok(p.D.getElementById('game').hidden);
     const q=page(x,{deny:true});await until(()=>/Allow it/.test(q.D.getElementById('gateMsg').textContent),'the note');assert.ok(!q.D.getElementById('gateBtn').hidden);
+  }finally{x.down();}});
+
+// ---- Effects, the win takeover, the server board, the streak and the side quests
+const daily=level=>{const{day}=dayIn('America/Los_Angeles');return puzzle(level,dailyIndex(level,day),'');};
+const animated=D=>[...D.querySelectorAll('*')].filter(e=>/(^|\s)(fx-\S+|takeover|calm|counting|rays|tally|floater)(\s|$)/.test(e.getAttribute('class')||'')||e.tagName==='CANVAS');
+// The win window's own text, buttons and the hooks the other tests use, whatever the effects.
+function winHooks(D,shown){
+  assert.match(D.querySelector('.win .big').textContent,/^\d+ points$/);if(shown)assert.equal(D.querySelector('.win .big').textContent,shown);
+  assert.match(D.querySelector('.win h2').textContent,/You bred the goal horse/);assert.match(D.querySelector('.win').textContent,/for the level/);
+  for(const s of['#postNote','#bPost','[data-act=again]','#questNote','.pic svg'])assert.ok(D.querySelector('#dlgIn '+s),s);assert.equal(D.getElementById('dlgT').textContent,'Goal reached');
+}
+test('effects off: a win and a new foal play no canvas, rays or animation classes, and nothing vibrates; the choice is saved',async()=>{
+  const x=await up();try{
+    const p=page(x,{seed:3}),{D}=p;await p.ready();
+    assert.deepEqual([...D.querySelectorAll('#effects button')].map(b=>[b.dataset.v,b.getAttribute('aria-pressed')]),[['on','true'],['reduced','false'],['off','false']]);
+    press(D,'#effects [data-v=off]');assert.equal(D.documentElement.dataset.fx,'off');assert.equal(D.querySelector('#effects [aria-pressed=true]').dataset.v,'off');
+    press(D,'#bStart');play(D,daily('beginner'));
+    winHooks(D);assert.ok(D.getElementById('dlg').open);assert.deepEqual(animated(D).map(e=>e.className||e.tagName),[]);
+    await new Promise(r=>setTimeout(r,1500));assert.deepEqual(animated(D),[]);assert.equal(p.fx.canvases,0,'no canvas');assert.deepEqual(p.fx.buzz,[],'no vibration');
+    await until(()=>fs.existsSync(x.data+'/players/111.json')&&fs.readFileSync(x.data+'/players/111.json','utf8').includes('"fx":"off"'),'the saved choice');
+    const q=page(x);await q.ready();assert.equal(q.D.documentElement.dataset.fx,'off');assert.deepEqual([...p.errs,...q.errs],[]);
+  }finally{x.down();}});
+test('the win takeover: rays, a slammed title, the points counting up over the real score, confetti, a buzz; every hook stays',async()=>{
+  const x=await up();try{
+    const p=page(x,{seed:3}),{D,w}=p;await p.ready();assert.equal(D.documentElement.dataset.fx,'on','effects are on unless switched off');
+    press(D,'[data-mod=x]');press(D,'#bStart');const P=puzzle('beginner',dailyIndex('beginner',dayIn('America/Los_Angeles').day),'x');play(D,P);
+    const dlg=D.getElementById('dlg'),shown=D.querySelector('.win .big').textContent;winHooks(D,shown);
+    assert.ok(dlg.classList.contains('takeover'));assert.ok(D.querySelector('.win .rays'),'rays');assert.ok(D.querySelector('.win h2').classList.contains('fx-slam'));
+    const t=D.querySelector('.win .tally');assert.ok(t,'the count');assert.equal(t.getAttribute('aria-hidden'),'true');assert.equal(t.textContent,'0','it counts up from 0');
+    assert.ok(D.querySelector('.win').classList.contains('counting'));
+    await until(()=>D.querySelector('.floater'),'the ×1.5 floater');assert.equal(D.querySelector('.floater').textContent,'×1.5');
+    await until(()=>!D.querySelector('.win .tally'),'the count to end');assert.equal(D.querySelector('.win .big').textContent,shown,'the real score never changed');
+    assert.ok(p.fx.canvases>=1,'confetti on a canvas');assert.ok(p.fx.buzz.some(b=>b.length===3),'the win buzzes');
+    await until(()=>/posted in the channel/.test(D.getElementById('postNote').textContent),'the post');assert.equal(x.posts.length,1);
+    await until(()=>!D.querySelector('canvas'),'the canvas to go once the confetti is done');
+    // opening the result again shows the same window, without the show
+    dlg.close();press(D,'#bSee');winHooks(D,shown);assert.ok(!dlg.classList.contains('takeover'));assert.ok(!D.querySelector('.win .rays'));
+    // another window doesn't keep the takeover look
+    press(D,'#bRules');assert.ok(!dlg.classList.contains('takeover'));assert.deepEqual(p.errs,[]);
+  }finally{x.down();}});
+test('reduced motion (asked by the device): the win fades in with no rays, count, shake or canvas',async()=>{
+  const x=await up();try{
+    const p=page(x,{seed:3,reduce:true}),{D}=p;await p.ready();assert.equal(D.documentElement.dataset.fx,'reduced');
+    press(D,'#bStart');play(D,daily('beginner'));winHooks(D);
+    const dlg=D.getElementById('dlg');assert.ok(dlg.classList.contains('takeover')&&dlg.classList.contains('calm'));
+    assert.deepEqual(animated(D).filter(e=>e!==dlg),[]);await new Promise(r=>setTimeout(r,800));assert.equal(p.fx.canvases,0);assert.deepEqual(p.errs,[]);
+  }finally{x.down();}});
+test('a press pops its button, a new foal pops and buzzes once; with effects off neither',async()=>{
+  const x=await up();try{
+    for(const fxm of['on','off']){
+      const p=page(x,{seed:4}),{D}=p;await p.ready();press(D,`#effects [data-v=${fxm}]`);press(D,'#bStart');
+      press(D,'#bRules');assert.equal(D.getElementById('bRules').classList.contains('fx-pop'),fxm==='on','the Rules button pops');press(D,'#bClose');
+      const picks=[...D.querySelectorAll('#herd .pick')],sexOf=b=>/stallion/.test(b.closest('.card').textContent)?'M':'F';
+      picks.find(b=>sexOf(b)==='F').click();picks.find(b=>sexOf(b)==='M').click();press(D,'#bSee');
+      const card=[...D.querySelectorAll('#dlgIn .card')].find(c=>!c.classList.contains('hit'));const chooser=card.querySelector('[data-coat]');
+      if(chooser){chooser.click();(D.querySelector('#dlgIn [data-add]:not([disabled])')).click();}else card.querySelector('[data-foal]:not([disabled])').click();
+      assert.ok(!D.getElementById('dlg').open,'the foal joined');
+      const popped=D.querySelector('#herd .card.fx-pop, #barMsg.fx-pop');assert.equal(!!popped,fxm==='on','the new foal (or the bar) pops');
+      assert.deepEqual(p.fx.buzz,fxm==='on'?[[14]]:[],'one short buzz for the new horse only');
+      assert.deepEqual(p.errs,[]);
+    }
+  }finally{x.down();}});
+test('after a daily win: the streak, today\'s side quests and the server board show under the summary',async()=>{
+  const x=await up();try{
+    const p=page(x,{seed:3}),{D}=p;await p.ready();press(D,'#bStart');
+    await until(()=>!D.getElementById('extra').hidden,'the streak line');assert.match(D.getElementById('streak').textContent,/^Daily streak: a daily win starts one$/);
+    assert.equal(D.querySelectorAll('#quests .q').length,3);assert.equal(D.querySelectorAll('#quests .q.done').length,0);
+    assert.match(D.getElementById('boardT').textContent,/nobody yet/);
+    play(D,daily('beginner'));await until(()=>/posted in the channel/.test(D.getElementById('postNote').textContent),'the post');
+    await until(()=>/1 day/.test(D.getElementById('streak').textContent),'the streak');assert.match(D.getElementById('streak').textContent,/Daily streak: 1 day · a freeze is ready this week/);
+    assert.doesNotMatch(D.getElementById('extra').textContent,/lose|don't|miss|hurry|restore/i,'no guilt or pressure');
+    await until(()=>/1 player/.test(D.getElementById('boardT').textContent),'the board');assert.match(D.getElementById('boardL').textContent,/1\. Ix \(you\)/);assert.match(D.getElementById('boardL').textContent,/1 win/);
+    const done=D.querySelectorAll('#quests .q.done').length,note=D.getElementById('questNote').textContent;
+    assert.equal(!!note,done>0,'the win window names the side quests it did');if(done)assert.match(note,/^Side quests? done: /);
+    assert.deepEqual(p.errs,[]);
   }finally{x.down();}});

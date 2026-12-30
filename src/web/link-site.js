@@ -8,7 +8,7 @@ const store={get(k){try{const v=localStorage.getItem(KEY+k);return v==null?null:
 // The day number in this browser's time zone, the same count the server uses (days since 1970).
 const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:zone,year:'numeric',month:'numeric',day:'numeric'}).formatToParts(Date.now()).map(x=>[x.type,+x.value]));return Date.UTC(p.year,p.month-1,p.day)/864e5;};
 async function connect(){}
-const scoresToday=async()=>null;
+const scoresToday=async()=>null,boardAll=async()=>null; // boards, streaks and side quests are the Discord version's
 const openLink=url=>open(url,'_blank','noopener');
 const dayName=d=>new Date(d*864e5).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
 
@@ -41,4 +41,4 @@ const words={post:'Download the family tree',again:'Download it again',busy:'Dra
   saved:'Your family tree is downloaded.',draw:'The family tree couldn\'t be drawn in this browser.',
   daily:'everyone gets the same puzzle until midnight where you are. Your games stay in this browser.'};
 const people=()=>[];
-export{store,today,connect,finish,scoresToday,openLink,words,people};
+export{store,today,connect,finish,scoresToday,boardAll,openLink,words,people};

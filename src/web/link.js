@@ -47,9 +47,10 @@ async function finish(game){
   }catch{return{posted:false,why:'offline'};}
 }
 const scoresToday=async()=>{try{const r=await api('/api/today');return r.ok?await r.json():null;}catch{return null;}};
+const boardAll=async()=>{try{const r=await api('/api/board');return r.ok?await r.json():null;}catch{return null;}}; // the server's all-time board
 const openLink=url=>{if(sdk)sdk.commands.openExternalLink({url}).catch(()=>{});else open(url,'_blank','noopener');};
 // How the page talks about the picture. link-site.js has the GitHub Pages wording.
 const words={post:'Post the family tree',again:'Try posting again',busy:'Posting your family tree to the channel…',
   daily:'everyone gets the same puzzle until midnight and plays it whenever they like. Your best today shows in today\'s scores, and your family tree is posted when you beat it.'};
 const people=()=>names; // the server's member names, for the starting horses
-export{store,today,connect,finish,scoresToday,openLink,words,people};
+export{store,today,connect,finish,scoresToday,boardAll,openLink,words,people};

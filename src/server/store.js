@@ -37,11 +37,26 @@ function store(dir){
   }
   // Each player's best on that day's puzzle counts.
   function enter(guild,day,level,id,score){
-    const run=boardLine.catch(()=>{}).then(async()=>{const b=await board(guild,day),l=b[level]??={};if(l[id]&&l[id].bank===score.bank&&l[id].points>=score.points)return;l[id]=score;await save(boardFile(guild,day),b);});
+    const run=boardLine.catch(()=>{}).then(async()=>{const b=await board(guild,day),l=b[level]??={};if(l[id]&&l[id].bank===score.bank&&l[id].points>=score.points)return;l[id]=score;
+      await save(boardFile(guild,day),b);history.get(guild)?.set(day,b);sums.delete(guild);});
     boardLine=run;run.catch(()=>{});return run;
   }
+  // Every day's board for a server, read from disk once, then kept up to date by enter.
+  const history=new Map(),sums=new Map();
+  async function days(guild){
+    boardFile(guild,0);if(history.has(guild))return history.get(guild);const m=new Map();
+    let names=[];try{names=await fs.readdir(path.join(dir,'days',guild));}catch(e){if(e.code!=='ENOENT')throw e;}
+    for(const f of names){const d=/^(\d{1,7})\.json$/.exec(f);if(d)m.set(+d[1],await board(guild,+d[1]));}
+    if(!history.has(guild))history.set(guild,m);return history.get(guild);
+  }
+  // A summary of all of a server's days (the all-time board), worked out by sum(days) and kept until the next entry
+  // or until key (the day) changes.
+  async function allTime(guild,key,sum){
+    const c=sums.get(guild);if(c&&c.key===key)return c.v;
+    const v=sum(await days(guild));sums.set(guild,{key,v});return v;
+  }
   return{
-    read,change,board,enter,
+    read,change,board,enter,days,allTime,
     states:async id=>Object.fromEntries(Object.entries((await read(id)).state).map(([k,x])=>[k,x.v])),
     putStates:(id,obj)=>change(id,u=>{
       const now=Date.now();

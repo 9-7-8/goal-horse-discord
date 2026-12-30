@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {app,dayIn} from '../src/server/app.js';import {discord} from '../src/server/discord.js';import {store} from '../src/server/store.js';
-import {BANK_ID,NEEDS,foalName,inbredFoals,puzzle,times,replay,dailyIndex,BANK,MODS,LEVELS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName,isPlain,vetIssues,NL,LOCI} from '../src/shared/engine.js';import {solve,plan} from './solver.js';import {horseSVG} from '../src/shared/horse.js';
+import {BANK_ID,NEEDS,foalName,inbredFoals,puzzle,times,replay,dailyIndex,BANK,MODS,LEVELS} from '../src/shared/puzzle.js';import {questsFor,questsDone,streakOf,weekOf,QUESTS} from '../src/shared/quests.js';import {mulberry,possible,coatName,isPlain,vetIssues,NL,LOCI} from '../src/shared/engine.js';import {solve,plan} from './solver.js';import {horseSVG} from '../src/shared/horse.js';
 const {publicKey,privateKey}=generateKeyPairSync('ed25519'),pub=publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('hex');
 const root=path.resolve(import.meta.dirname,'..');
 async function up(){
-  const calls=[],world={users:['111'],channel:'900',guild:'800',post:200,token:200};
+  const calls=[],world={users:['111'],channel:'900',guild:'800',post:200,token:200,me:'111'};
   const answer=(o,status=200)=>new Response(JSON.stringify(o),{status});
   const fakeFetch=async(url,o)=>{
     calls.push({url,...o});const p=url.replace('https://discord.com/api/v10','');
     if(p==='/oauth2/token')return world.token===200?answer({access_token:'user-token'}):answer({error:'invalid_grant'},400);
-    if(p==='/users/@me')return answer({id:'111',username:'ix',global_name:'Ix'});
+    if(p==='/users/@me')return answer({id:world.me,username:'ix',global_name:world.me==='111'?'Ix':'P'+world.me});
     if(p.includes('/activity-instances/'))return p.endsWith('/live')?answer({users:world.users,location:{channel_id:world.channel,guild_id:world.guild}}):answer({code:0},404);
     if(p.endsWith('/messages')){if(world.limited){world.limited=false;return answer({retry_after:0.01},429);}return world.post===200?answer({id:'1'}):answer({code:50013},world.post);}
     if(p.endsWith('/commands'))return answer({id:'2'});return answer({},404);};
@@ -178,3 +178,78 @@ test('decoys: a quarter more starting horses, the same par and par foals, no sho
 test('the day turns at midnight in the game\'s time zone',()=>{
   const at=s=>dayIn('America/Los_Angeles',Date.parse(s));
   assert.equal(at('2026-12-30T07:59:59Z').day+1,at('2026-12-30T08:00:00Z').day);assert.equal(at('2026-12-30T07:59:59Z').left,1000);});
+
+// ---- The all-time board, the daily streak and the side quests
+test('all-time board: each player\'s daily bests summed over every day, current puzzle bank only, top 10 plus you',async()=>{
+  const x=await up();try{
+    const h=await login(x),{day}=dayIn('America/Los_Angeles'),par=(l,d)=>BANK[l][dailyIndex(l,d)].r,e=(id,name,d,l,points,gen,bank=BANK_ID)=>x.st.enter('800',d,l,id,{name,points,gen,foals:5,mods:'',at:d,bank});
+    await e('222','Sam',day-2,'easy',150,par('easy',day-2));await e('222','Sam',day-1,'easy',200,par('easy',day-1));
+    await e('222','Sam',day-1,'medium',9000,1,'oldbank');await e('333','Old',day-3,'easy',99999,1,'oldbank');         // another bank: never counts
+    await e('111','Ix',day,'beginner',100,par('beginner',day)+1);
+    for(let i=0;i<11;i++)await e(String(400+i),'P'+i,day-1,'easy',1000+i,par('easy',day-1)+2);
+    const b=(await x.api('/api/board',{headers:h})).j;
+    assert.equal(b.players,13,'old-bank entries add nobody');assert.equal(b.rows.length,10);
+    assert.deepEqual(b.rows.map(r=>r.rank),[1,2,3,4,5,6,7,8,9,10]);assert.deepEqual(b.rows.slice(0,2).map(r=>[r.name,r.points,r.wins,r.over]),[['P10',1010,1,2],['P9',1009,1,2]]);
+    assert.ok(!b.rows.some(r=>r.name==='Sam'),'Sam is 12th');assert.deepEqual(b.you,{rank:13,name:'Ix',points:100,wins:1,over:1,streak:1,you:true});
+    assert.ok(!JSON.stringify(b).match(/"id"|"222"|oldbank|99999|9000/),'no ids, no old-bank scores');
+    assert.equal((await x.api('/api/board')).status,401);
+    // Sam alone in another server: two days, 350 points, at par, a 2-day streak (today not played yet doesn't end it)
+    await x.st.enter('801',day-2,'easy','222',{name:'Sam',points:150,gen:par('easy',day-2),foals:5,mods:'',at:1,bank:BANK_ID});
+    await x.st.enter('801',day-1,'easy','222',{name:'Sam',points:200,gen:par('easy',day-1),foals:5,mods:'',at:2,bank:BANK_ID});
+    await x.st.enter('801',day-1,'medium','222',{name:'Sam',points:500,gen:9,foals:5,mods:'',at:3,bank:'oldbank'});
+    x.world.guild='801';const o=await login(x);const s=(await x.api('/api/board',{headers:o})).j;
+    assert.deepEqual(s.rows,[{rank:1,name:'Sam',points:350,wins:2,over:0,streak:2,you:false}]);assert.equal(s.you,null);
+  }finally{x.down();}});
+test('all-time board is cached per server: no files read again until a new entry',async()=>{
+  const x=await up();try{
+    const h=await login(x),{day}=dayIn('America/Los_Angeles');
+    await x.st.enter('800',day-1,'easy','222',{name:'Sam',points:150,gen:9,foals:5,mods:'',at:1,bank:BANK_ID});
+    assert.equal((await x.api('/api/board',{headers:h})).j.rows[0].points,150);
+    // a file written behind the store's back isn't read: the board comes from the cache
+    fs.writeFileSync(path.join(x.data,'days','800',(day-5)+'.json'),JSON.stringify({easy:{'222':{name:'Sam',points:1,gen:9,foals:1,mods:'',at:1,bank:BANK_ID}}}));
+    const reads=[],was=fs.promises.readFile;fs.promises.readFile=(...a)=>{reads.push(String(a[0]));return was.apply(fs.promises,a);};
+    try{for(let i=0;i<3;i++)assert.equal((await x.api('/api/board',{headers:h})).j.rows[0].points,150);}finally{fs.promises.readFile=was;}
+    assert.deepEqual(reads.filter(f=>f.includes('days')),[],'no day files read for a cached board');
+    await x.st.enter('800',day,'easy','222',{name:'Sam',points:60,gen:9,foals:5,mods:'',at:2,bank:BANK_ID});
+    const b=(await x.api('/api/board',{headers:h})).j.rows[0];assert.deepEqual([b.points,b.wins],[210,2],'a new entry clears the cache');
+    assert.equal((await store(x.data).allTime('800',day,m=>m.size)),3,'a fresh store reads every day file once');
+  }finally{x.down();}});
+test('daily streak: days in a row with a daily win, one free freeze a week, today not played yet ends nothing',()=>{
+  let T=20000;while((T+3)%7!==2)T++; // a Wednesday: Monday is T-2
+  assert.equal(weekOf(T-2),weekOf(T));assert.notEqual(weekOf(T-3),weekOf(T),'Sunday is last week');
+  const S=(d,t=T)=>streakOf(d,t);
+  assert.deepEqual(S([T-2,T-1,T]),{days:3,freeze:true});
+  assert.deepEqual(S([T-2,T-1]),{days:2,freeze:true},'today not played yet');
+  assert.deepEqual(S([T-3,T-2,T]),{days:3,freeze:false},'Tuesday missed: this week\'s freeze bridges it');
+  assert.deepEqual(S([T-2]),{days:1,freeze:false},'yesterday missed, today not played yet: the freeze holds it');
+  assert.deepEqual(S([T-4,T-2,T]),{days:3,freeze:false},'Sunday and Tuesday missed: one freeze from each week');
+  assert.deepEqual(S([T-3,T]),{days:1,freeze:true},'two days missed in a row: a new streak');
+  assert.deepEqual(S([T-3]),{days:0,freeze:true});assert.deepEqual(S([]),{days:0,freeze:true});
+  const F=T+2;assert.deepEqual(S([F-4,F-2,F],F),{days:2,freeze:false},'two missed days in one week: the second ends it');
+  assert.deepEqual(S([T-1,T,T+5]),{days:2,freeze:true},'a day after today is ignored');});
+test('side quests: three a day, the same for everyone, done by a win, never part of the score; the streak per server',async()=>{
+  const x=await up();try{
+    const ids=QUESTS.map(q=>q[0]);assert.equal(new Set(ids).size,ids.length);
+    const days=[...Array(30)].map((_,i)=>questsFor(20400+i).join());assert.ok(days.every(d=>d.split(',').length===3&&new Set(d.split(',')).size===3));
+    assert.ok(new Set(days).size>10,'they change from day to day');assert.equal(questsFor(20401).join(),questsFor(20401).join());
+    const {day}=dayIn('America/Los_Angeles'),h=await login(x);
+    const game=(level,mods)=>{const index=dailyIndex(level,day),P=puzzle(level,index,mods);return{instanceId:'live',level,index,mods,day,foals:solve({...P,random:false},mulberry(3))};};
+    const before=(await x.api('/api/today',{headers:h})).j.me;assert.deepEqual(before.quests.map(q=>q.id),questsFor(day));assert.ok(before.quests.every(q=>!q.done&&q.text));
+    assert.deepEqual(before.streak,{days:0,freeze:true});
+    const want=new Set(),gs=[game('medium','rhx'),game('beginner','x')],got=[];
+    for(const g of gs){const r=(await x.api('/api/finish',{method:'POST',headers:h,body:g})).j,R=replay(g);
+      for(const k of questsDone(R,day))want.add(k);got.push(...r.quests);
+      const best=(await x.st.read('111')).best[`day.${day}.${g.level}`];assert.equal(best.points,R.points.total,'the score is the game\'s own, quests or not');}
+    assert.ok(want.size>=1,'these two wins do at least one of any day\'s quests');assert.deepEqual(got.slice().sort(),[...want].sort(),'each quest is done once');
+    const me=(await x.api('/api/today',{headers:h})).j.me;assert.deepEqual(me.quests.filter(q=>q.done).map(q=>q.id).sort(),[...want].sort());
+    assert.deepEqual(me.streak,{days:1,freeze:true});
+    const t=(await x.api('/api/today',{headers:h})).j.scores;assert.equal(t.medium[0].points,replay(gs[0]).points.total);assert.equal(t.beginner[0].points,replay(gs[1]).points.total);
+    const u=await x.st.read('111');assert.deepEqual(u.daily,{'800':[day]});assert.deepEqual(u.quests['800'].day,day);
+    // someone else in the same server gets the same quests, none done; in another server the streak and quests are separate
+    x.world.me='222';x.world.users=['111','222'];const other=await login(x);const m2=(await x.api('/api/today',{headers:other})).j.me;
+    assert.deepEqual(m2.quests.map(q=>q.id),me.quests.map(q=>q.id));assert.ok(m2.quests.every(q=>!q.done));assert.equal(m2.streak.days,0);
+    x.world.me='111';x.world.guild='801';const there=await login(x);const m3=(await x.api('/api/today',{headers:there})).j.me;assert.equal(m3.streak.days,0);assert.ok(m3.quests.every(q=>!q.done));
+    // an endless win does quests but adds no streak day
+    await x.api('/api/finish',{method:'POST',headers:there,body:{...game('beginner','x'),day:null}});const m4=(await x.api('/api/today',{headers:there})).j.me;
+    assert.equal(m4.streak.days,0);assert.deepEqual(m4.quests.filter(q=>q.done).map(q=>q.id).sort(),questsDone(replay(game('beginner','x')),day).sort());
+  }finally{x.down();}});

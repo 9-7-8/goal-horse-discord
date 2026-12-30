@@ -8,7 +8,9 @@ const seen=h=>seenName(h.g,P.adult),draw=(h,label)=>horseSVG(h.g,label,h.id,P.ad
 import {horseSVG} from '../shared/horse.js';
 import {treeSVG} from '../shared/tree.js';
 import {BANK_ID,BANK,LEVELS,MODS,NEEDS,dailyIndex,puzzle,points,outbred,inbredFoals,times as worth,nameOf,foalName,pl,cap} from '../shared/puzzle.js';
-import {store,today,connect,finish,scoresToday,openLink,words,people} from './link.js';
+import {store,today,connect,finish,scoresToday,boardAll,openLink,words,people} from './link.js';
+import {greens,wants,tally} from '../shared/quests.js';
+import * as fx from './fx.js';
 
 const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ui={mode:'daily',level:'beginner',mods:{},endless:{}};
@@ -44,13 +46,10 @@ function seg(el,items,cur,fn){$(el).innerHTML=items.map(([v,t])=>`<button data-v
 // sets: for each gene, the pairs still possible.
 // need: colour green each choice that matches the goal at a gene the goal pins down (never with hidden genetics).
 const pk=p=>p.slice().sort((a,b)=>a-b).join();
-function needs(){if(P.hidden)return null;const nm=coatName(P.goal);
-  return LOCI.map((L,l)=>{if(l>=COAT||!P.active.includes(l))return null;if(L.x)return new Set([pk(P.goal[l])]);
-    const al=[...new Set(P.pool.flatMap(h=>h.g[l]).concat(P.goal[l]))].filter(i=>i>=0).sort((a,b)=>a-b),ok=new Set();
-    for(const i of al)for(const j of al)if(i<=j){const g=P.goal.slice();g[l]=[i,j];if(!info(l,[i,j]).lost&&coatName(g)===nm)ok.add(pk([i,j]));}
-    return ok.size&&ok.size<al.length*(al.length+1)/2?ok:null;});}
-// half: alleles every winning pair has (the goal needs them) shown yellow when the pair as a whole is wrong.
-const wants=(N,l)=>{const ok=N&&N[l];if(!ok)return new Set();const ps=[...ok].map(k=>k.split(',').map(Number));return new Set(ps[0].filter(a=>ps.every(q=>q.includes(a))));};
+// (greens in ../shared/quests.js, shared with the server's side quests)
+// half (wants): alleles every winning pair has (the goal needs them) shown yellow when the pair as a whole is wrong.
+let needsFor=null,needsOf=null;
+function needs(){if(P.hidden)return null;if(needsFor!==P){needsFor=P;needsOf=greens(P);}return needsOf;}
 const nd=(N,l,p,t)=>{if(!N||!N[l])return t;if(N[l].has(pk(p)))return `<b class="need">${t}</b>`;if(t==='clear')return t;
   const w=wants(N,l);if(!p.some(a=>w.has(a)))return t;return p.map(a=>{const x=a<0?'Y':LOCI[l].al[a];return w.has(a)?`<b class="half">${x}</b>`:x;}).join('/');};
 const tone=(N,l,p)=>!N||!N[l]?'':N[l].has(pk(p))?' class="need"':p.some(a=>wants(N,l).has(a))?' class="half"':'';
@@ -88,6 +87,7 @@ function render(){
   $('sum').textContent=[ui.mode==='daily'?'Daily':'Endless',LEVELS[ui.level][0],...MODS.filter(m=>live(m[0])).map(m=>m[1])].join(' · ')+(times()>1?` (×${times()})`:'');
   seg('mode',[['daily','Daily'],['endless','Endless']],ui.mode,v=>{ui.mode=v;saveUi();load();});
   seg('level',Object.entries(LEVELS).map(([k,[n,g]])=>[k,n+'<small>+'+pl(g,'gene')+'</small>']),ui.level,v=>{ui.level=v;saveUi();load();});
+  seg('effects',[['on','On'],['reduced','Reduced'],['off','Off']],ui.fx||'on',v=>{ui.fx=v;saveUi();fx.mode(v);render();});
   seg('view',[['cards','Herd'],['tree','Family tree']],ui.view||'cards',v=>{ui.view=v;saveUi();render();});
   seg('filter',[['all','All'],['F','Mares'],['M','Stallions']],filter,v=>{filter=v;render();});$('filter').hidden=ui.view==='tree';
   $('mods').innerHTML=MODS.map(([k,n,x])=>{const off=NEEDS[k]&&!on(NEEDS[k]);return `<button data-mod="${k}" aria-pressed="${on(k)&&!off}"${off?` disabled title="Turn on ${MODS.find(m=>m[0]===NEEDS[k])[1].toLowerCase()} first"`:''}><b>×${x}</b>${n}</button>`;}).join('');
@@ -128,7 +128,7 @@ function bar(){
   $('bSee').disabled=!ok&&!G.won;$('bSee').textContent=G.won?'See your result':ok?`See ${pl(possible(f.g,m.g).coats.length,'possible coat')}`:'See possible foals';
 }
 // The goal stays in sight at the top of the breeding window (goal=true).
-function open(title,html,goal=false){$('dlgT').textContent=title;$('dlgNote').textContent='';const nm=coatName(P.goal);$('dlgGoal').innerHTML=goal?`<div class="horse">${horseSVG(P.goal,'Goal: '+nm,3)}</div><div><p>${P.healthy?'Goal, healthy':'Goal'}</p><b>${cap(nm)}</b>${P.hidden?'':`<div class="code">${goalCode()}</div>`}</div>`:'';$('dlgIn').innerHTML=html;if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0;}
+function open(title,html,goal=false){$('dlg').classList.remove('takeover','calm');$('dlgT').textContent=title;$('dlgNote').textContent='';const nm=coatName(P.goal);$('dlgGoal').innerHTML=goal?`<div class="horse">${horseSVG(P.goal,'Goal: '+nm,3)}</div><div><p>${P.healthy?'Goal, healthy':'Goal'}</p><b>${cap(nm)}</b>${P.hidden?'':`<div class="code">${goalCode()}</div>`}</div>`:'';$('dlgIn').innerHTML=html;if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0;}
 const low=c=>c.replace(/^([A-Z])(?=[a-z])/,x=>x.toLowerCase());
 let listTop=0, made=null; // the coat being given an exact code: {name, g, sets}
 const exact=sets=>P.active.every(l=>sets[l].length===1);
@@ -172,6 +172,9 @@ function choose(note,top){ // every foal this pair can have
   if(o.lost.length)s+=`<p class="lost">Some foals from this pair would be lost to ${o.lost.map(low).join(' and ')}. Those can't be picked.</p>`;
   s+=`<div class="herd">${list.map(c=>{const got=mine.filter(h=>coatName(h.g)===c.name),no=x=>c[x].p>0?'':' disabled title="Only '+(x==='F'?'colts':'fillies')+' can have this coat"';return `<article class="card${c.name===goal?' hit':''}">${horseSVG(plainFoal(o,c.name,c.F.p?'F':'M',false),c.name,f.id+m.id)}<div class="t grow"><div class="c">${cap(c.name)}</div>${P.random&&P.hidden?'':`<div class="code">${code(foalSets(o,c),true)}</div>`}${c.name===goal?`<div class="k">${P.healthy?'The goal color':'The goal horse'}</div>`:''}${got.length?`<div class="m">Picked: ${got.map(h=>esc(h.name)+(h.vet&&h.vet!=='clear'?' ('+esc(h.vet)+')':'')).join(', ')}</div>`:''}</div>${c.name===goal?`<button class="go pick" data-win="${esc(c.name)}">Breed the goal foal</button>`:P.random||exact(foalSets(o,c))?`<div class="two"><button data-foal="${esc(c.name)}" data-sex="F" aria-label="Pick a ${esc(c.name)} mare"${no('F')}>Mare${have('F')}</button><button data-foal="${esc(c.name)}" data-sex="M" aria-label="Pick a ${esc(c.name)} stallion"${no('M')}>Stallion${have('M')}</button></div>`:`<button class="pick" data-coat="${esc(c.name)}">Choose code</button>`}</article>`;}).join('')}</div>`;
   open(`${f.name} × ${m.name}`,s,true);$('dlgNote').textContent=note||'';$('dlg').scrollTop=keep;
+  // a glint on foals that show green genes, brighter the more of the goal's genes they match (only when the list first opens)
+  if(!note&&top==null&&fx.on()){const N=needs(),of=N?N.filter(Boolean).length:0;
+    if(of)fx.glint([...$('dlgIn').querySelectorAll('.card')].map(c=>[c,c.classList.contains('hit')?1:c.querySelectorAll('.code .need').length/of]).filter(([,k])=>k>0));}
 }
 function take(name,sex,chosen){
   const f=H(pick.F),m=H(pick.M);if(!f||!m||G.won)return;
@@ -183,18 +186,27 @@ function take(name,sex,chosen){
   if(matches(g,goal,P.healthy)){
     G.won={id:h.id,gen:h.gen};const pt=points(P,h.gen,inbredFoals(G.herd,h.id),outbred(G.herd,h.id)),r={points:pt.total,gen:h.gen,foals:G.bred,tries:s.tries,mods:modKey().slice(1)};
     if(!s.best||r.points>s.best.points){s.best=r;s.fresh=1;}else s.fresh=0;
-    store.set(scoreKey(),s);save();render();won();sendTree();return;
+    store.set(scoreKey(),s);save();render();won(true);sendTree();return;
   }
-  save();render();
+  save();render();juiceFoal(h);
   // Adding a foal closes the breeding window; the news shows in the bar at the bottom.
   const said=`${h.name} joined the herd: ${name} ${sex==='F'?'mare':'stallion'}.${h.vet?` Right color, but not healthy: ${h.vet}.`:''}`;
   if($('dlg').open)$('dlg').close();setTimeout(()=>{$('barMsg').textContent=said;},0);
 }
-function won(){
+// A horse joins the herd: a pop, then a sparkle if it has green genes (more the closer to the goal), or a soft
+// wobble if it has neither green nor yellow ones. Nothing is told with hidden genetics.
+function juiceFoal(h){
+  const card=document.querySelector(`#herd [data-see="${h.id}"]`)?.closest('.card'),r=card?.getBoundingClientRect(),seenNow=r&&r.bottom>0&&r.top<innerHeight&&r.height>0;
+  const at=seenNow?card:$('barMsg'),N=hidden(h)?null:needs(),t=tally(N,h.g),k=t.of?t.green/t.of:0;
+  fx.fire('added',{el:at});
+  if(t.green)fx.fire('green',{el:at,k});else if(N&&t.of&&!t.yellow)fx.fire('dud',{el:at});
+}
+function won(fresh=false){
   const w=H(G.won.id),s=score(),p=points(P,w.gen,inbredFoals(G.herd,w.id),outbred(G.herd,w.id)),m=MODS.filter(x=>on(x[0]));
   const less=[p.eg?`${50*p.eg} for ${pl(p.eg,'extra generation')}`:'',p.inbred?`${25*p.inbred} for ${pl(p.inbred,'inbred foal')}`:''].filter(Boolean).join(' and ');
-  open('Goal reached',`<div class="win"><h2>You bred the goal horse</h2><p class="big">${p.total} points</p><p>${P.par*100} for the level${less?', less '+less:''}${p.bonus?`, plus ${p.bonus} for no inbreeding`:''}${m.length?', then '+m.map(x=>`×${x[2]} for ${x[1].toLowerCase()}`).join(' and '):''}.</p><p>${esc(w.name)}, generation ${w.gen}. ${pl(G.bred,'foal')}, ${s.tries===1?'1 try':s.tries+' tries'}.${s.fresh?' That is your best on this puzzle.':` Your best on this puzzle is ${s.best.points}.`}</p></div><div class="pic">${horseSVG(w.g,coatName(w.g),w.id)}</div><p id="postNote" aria-live="polite"></p><div class="row mt"><button data-act="post" id="bPost" hidden></button></div><div class="row mt"><button class="go" data-act="again">Try the same herd again</button>${ui.mode==='endless'?'<button data-act="new">New puzzle</button>':''}</div>`);
-  drawPost();
+  open('Goal reached',`<div class="win"><h2>You bred the goal horse</h2><div class="score"><p class="big">${p.total} points</p></div><p>${P.par*100} for the level${less?', less '+less:''}${p.bonus?`, plus ${p.bonus} for no inbreeding`:''}${m.length?', then '+m.map(x=>`×${x[2]} for ${x[1].toLowerCase()}`).join(' and '):''}.</p><p>${esc(w.name)}, generation ${w.gen}. ${pl(G.bred,'foal')}, ${s.tries===1?'1 try':s.tries+' tries'}.${s.fresh?' That is your best on this puzzle.':` Your best on this puzzle is ${s.best.points}.`}</p></div><div class="pic">${horseSVG(w.g,coatName(w.g),w.id)}</div><p id="postNote" aria-live="polite"></p><p id="questNote" aria-live="polite"></p><div class="row mt"><button data-act="post" id="bPost" hidden></button></div><div class="row mt"><button class="go" data-act="again">Try the same herd again</button>${ui.mode==='endless'?'<button data-act="new">New puzzle</button>':''}</div>`);
+  drawPost();drawQuestNote();
+  if(fresh)fx.win($('dlgIn').querySelector('.win'),{base:Math.round(p.base),total:p.total,times:times()});
 }
 function sheet(id){
     const h=H(id),mare=h.sex==='F',L=P.active;
@@ -232,6 +244,7 @@ ${P.healthy?`<li><b>A healthy goal:</b> the goal foal must carry no hidden healt
 <h3>Genes in this puzzle</h3><div class="tags">${P.active.map(l=>`<span>${LOCI[l].name}: ${[...new Set(P.pool.flatMap(h=>h.g[l]).concat(P.goal[l],LOCI[l].p))].filter(i=>i>=0).sort((a,b)=>a-b).map(i=>LOCI[l].al[i]).join(', ')}</span>`).join('')}</div><p>Other genes stay out of it, so what you see is what these make. A smoky black is named for you here, though in life it can look plain black.</p>`);}
 function again(){fresh();save();$('dlg').close();render();scrollTo(0,0);}
 function another(){const n=BANK[ui.level].length,d=dailyIndex(ui.level,onDay);let i;do i=Math.floor(Math.random()*n);while(n>2&&(i===ui.endless[ui.level]||i===d));ui.endless[ui.level]=i;saveUi();if($('dlg').open)$('dlg').close();load();scrollTo(0,0);}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)fx.fire('tap',{el:b});},true); // a small pop on every press
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.mod){ui.mods={...ui.mods,[d.mod]:!on(d.mod)};saveUi();load();$('mods').querySelector(`[data-mod=${d.mod}]`).focus({preventScroll:true});return;}
   if(d.pick!=null){const h=H(+d.pick);pick[h.sex]=pick[h.sex]===h.id&&!b.closest('dialog')?null:h.id;if(b.closest('dialog'))$('dlg').close();else{marks();bar();}}
@@ -274,17 +287,37 @@ async function sendTree(force=false){
   const r=await finish({level:P.level,index:P.index,mods:P.mods,day:ui.mode==='daily'?game.day:null,force,
     foals:game.herd.filter(h=>h.dam!=null).map(h=>[h.dam,h.sire,h.sex,encode(h.g)])});
   getScores(true);if(r.posted)game.won.posted=true;
+  if(r.quests?.length){game.won.quests=r.quests;if(G===game){save();drawQuestNote();fx.fire('quest',{el:$('questNote')});}else if(at!==gameKey())store.set(at,game);}
   if(G!==game){if(r.posted&&at!==gameKey())store.set(at,game);return;} // they've moved on to another puzzle
   post=r.posted?'posted':r.why;if(r.posted)save();drawPost();
 }
 
 // ---- Today's scores: everyone plays the same daily puzzle in their own time, and sees how the others did.
-let scores=null,asked=0;
-async function getScores(now){if(ui.mode!=='daily')return drawScores();if(!now&&Date.now()-asked<20000)return drawScores();asked=Date.now();scores=await scoresToday()||scores;drawScores();}
+let scores=null,board=null,asked=0;
+async function getScores(now){if(!now&&Date.now()-asked<20000)return drawScores();asked=Date.now();const[a,b]=await Promise.all([scoresToday(),boardAll()]);scores=a||scores;board=b||board;drawScores();}
+// The side quest a win just did, shown in the win window.
+function drawQuestNote(){const n=$('questNote');if(!n||!G.won)return;const me=scores?.me,t=id=>me?.quests.find(q=>q.id===id)?.text||id,q=G.won.quests||[];
+  n.textContent=q.length?`Side quest${q.length>1?'s':''} done: ${q.map(t).join(', ')}.`:'';}
 function drawScores(){
+  drawExtra();drawBoard();
   const el=$('scores');el.hidden=ui.mode!=='daily'||!scores||scores.day!==onDay;if(el.hidden)return;
   const a=scores.scores[ui.level]||[];$('scoresT').textContent=a.length?`Today's scores: ${a.length} finished`:'Today\'s scores: nobody yet';
   $('scoresL').innerHTML=a.map(s=>`<li><div><b>${esc(s.name)}${s.you?' (you)':''}</b><span>${s.points}</span></div><small>${pl(s.gen,'generation')}, ${pl(s.foals,'foal')}</small></li>`).join('')||'<li><small>Finish the puzzle to be the first.</small></li>';
+}
+
+// Your daily streak in this server and today's side quests, small, under the summary line. Badges only: no score.
+function drawExtra(){
+  const el=$('extra'),me=scores?.me;el.hidden=!me;if(!me)return;const s=me.streak;
+  $('streak').textContent=s.days?`Daily streak: ${pl(s.days,'day')}${s.freeze?' · a freeze is ready this week':' · this week\'s freeze is used'}`:'Daily streak: a daily win starts one';
+  $('quests').innerHTML=me.quests.map(q=>`<span class="q${q.done?' done':''}">${q.done?'<b aria-label="done">✓</b> ':''}${esc(q.text)}</span>`).join('');
+}
+// The all-time board for this server: points from every daily, summed, for the current puzzles.
+const overText=o=>o==null?'':o===0?'best at par':`best ${o} over par`;
+function drawBoard(){
+  const el=$('board');el.hidden=!board;if(!board)return;
+  $('boardT').textContent=board.players?`Server board: ${pl(board.players,'player')}`:'Server board: nobody yet';
+  const li=r=>`<li${r.you?' class="you"':''}><div><b>${r.rank}. ${esc(r.name)}${r.you?' (you)':''}</b><span>${r.points}</span></div><small>${[pl(r.wins,'win'),overText(r.over),r.streak?pl(r.streak,'day')+' streak':''].filter(Boolean).join(' · ')}</small></li>`;
+  $('boardL').innerHTML=(board.rows.map(li).join('')+(board.you?'<li class="gapline" aria-hidden="true">…</li>'+li(board.you):''))||'<li><small>Win a daily puzzle to be on it.</small></li>';
 }
 
 // ---- Start
@@ -292,7 +325,7 @@ async function start(){
   $('gate').hidden=false;$('game').hidden=true;$('gateBtn').hidden=true;$('gateMsg').textContent='Opening the stable…';
   try{await connect(note=>{$('saveNote').hidden=!note;});}
   catch(e){$('gateMsg').textContent=e.say||'The game couldn\'t start. Try again in a moment.';$('gateBtn').hidden=!!e.final;if(!e.say)console.error(e);return;}
-  Object.assign(ui,store.get('ui')||{});if(!Object.hasOwn(LEVELS,ui.level))ui.level='beginner'; /* a level that's gone */$('gate').hidden=true;$('game').hidden=false;load();if(G.bred&&!G.won){setting=false;render();} /* a game under way opens straight to it */
+  Object.assign(ui,store.get('ui')||{});fx.mode(ui.fx);if(!Object.hasOwn(LEVELS,ui.level))ui.level='beginner'; /* a level that's gone */$('gate').hidden=true;$('game').hidden=false;load();if(G.bred&&!G.won){setting=false;render();} /* a game under way opens straight to it */
 }
 $('gateBtn').onclick=start;
 start();
