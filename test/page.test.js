@@ -71,6 +71,31 @@ test('settings come first, and a modifier that needs another stays locked until 
     press(D,'#bStart');assert.doesNotMatch(D.getElementById('sum').textContent,/More disease/);
   }finally{x.down();}});
 
+test('breeding shows counts on the add buttons, colours only genes the goal has, then the family tree view and Resume',async()=>{
+  const x=await up();try{
+    const p=page(x,{seed:4}),{D}=p;await p.ready();press(D,'#bStart');
+    const lvl=D.querySelector('#level [aria-pressed=true]').dataset.v,picks=[...D.querySelectorAll('#herd .pick')],sexOf=b=>/stallion/.test(b.closest('.card').textContent)?'M':'F';
+    picks.find(b=>sexOf(b)==='F').click();picks.find(b=>sexOf(b)==='M').click();press(D,'#bSee');
+    const goalText=D.querySelector('#dlgGoal .code')?.textContent||'';
+    for(const b of D.querySelectorAll('#dlgIn .code .need, #dlgIn .code .half'))
+      for(const al of b.textContent.split(/[/ ]/).filter(t=>t&&t!=='clear'&&t!=='or'))assert.ok(goalText.includes(al),`coloured ${al} is in the goal's code ${goalText}`);
+    const card=[...D.querySelectorAll('#dlgIn .card')].find(c=>!c.classList.contains('hit'));assert.ok(card,'a foal that is not the goal');
+    const chooser=card.querySelector('[data-coat]');let btn;
+    if(chooser){chooser.click();btn=D.querySelector('#dlgIn [data-add=F]:not([disabled])')||D.querySelector('#dlgIn [data-add=M]');}
+    else btn=card.querySelector('[data-foal][data-sex=F]:not([disabled])')||card.querySelector('[data-foal][data-sex=M]');
+    assert.match(btn.textContent,/0 in generation 1/);const sex=btn.dataset.add||btn.dataset.sex,coat=card.querySelector('.c').textContent;btn.click();
+    D.getElementById('dlg').close();press(D,'#bSee');
+    const again=[...D.querySelectorAll('#dlgIn .card')].find(c=>c.querySelector('.c').textContent===coat);
+    let b2;if(again.querySelector('[data-coat]')){again.querySelector('[data-coat]').click();b2=D.querySelector(`#dlgIn [data-add=${sex}]`);}else b2=again.querySelector(`[data-foal][data-sex=${sex}]`);
+    assert.match(b2.textContent,/1 in generation 1/);D.getElementById('dlg').close();
+    press(D,'#view [data-v=tree]');assert.ok(D.getElementById('filter').hidden);assert.equal(D.querySelectorAll('#treeOf option').length,1);
+    const r=D.querySelector('.treeview [data-see]');assert.ok(r,'tree cards can be tapped');r.dispatchEvent(new D.defaultView.MouseEvent('click',{bubbles:true}));assert.ok(D.getElementById('dlg').open,'tapping a tree card opens it');D.getElementById('dlg').close();
+    press(D,'#view [data-v=cards]');
+    press(D,'#bSettings');assert.equal(D.getElementById('bResume').hidden,false,'resume shows for a game under way');
+    press(D,`#level [data-v=${lvl==='easy'?'medium':'easy'}]`);assert.match(D.getElementById('bResume').textContent,new RegExp('Resume: .*'+LEVELS[lvl][0]));
+    press(D,'#bResume');assert.ok(!D.getElementById('game').classList.contains('setting'));
+    assert.equal(D.querySelector('#level [aria-pressed=true]').dataset.v,lvl);assert.ok([...D.querySelectorAll('#herd .card')].some(c=>/Foal of/.test(c.textContent)),'back in the same game');
+  }finally{x.down();}});
 test('the foal list puts the goal first, then most green genes, then most green and yellow, then most yellow',async()=>{
   const x=await up();try{
     const p=page(x,{seed:9}),{D}=p;await p.ready();press(D,'#level [data-v=medium]');press(D,'#bStart');

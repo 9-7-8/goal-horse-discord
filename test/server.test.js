@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {app,dayIn} from '../src/server/app.js';import {discord} from '../src/server/discord.js';import {store} from '../src/server/store.js';
-import {BANK_ID,NEEDS,puzzle,times,replay,dailyIndex,BANK,MODS,LEVELS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName,isPlain,vetIssues,NL,LOCI} from '../src/shared/engine.js';import {solve,plan} from './solver.js';import {horseSVG} from '../src/shared/horse.js';
+import {BANK_ID,NEEDS,foalName,inbredFoals,puzzle,times,replay,dailyIndex,BANK,MODS,LEVELS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName,isPlain,vetIssues,NL,LOCI} from '../src/shared/engine.js';import {solve,plan} from './solver.js';import {horseSVG} from '../src/shared/horse.js';
 const {publicKey,privateKey}=generateKeyPairSync('ed25519'),pub=publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('hex');
 const root=path.resolve(import.meta.dirname,'..');
 async function up(){
@@ -111,6 +111,18 @@ test('tobiano and frame patches are drawn per horse: the same horse always looks
   for(const k of['frame','tobiano']){const gs=found[k].slice(0,8);assert.ok(gs.length>=4,k);
     assert.equal(svg(gs[0],3),svg(gs[0],3));assert.notEqual(svg(gs[0],3),svg(gs[0],4));
     assert.equal(new Set(gs.map((g,i)=>svg(g,i))).size,gs.length);}});
+test('a blended foal name never has three consonants in a row; two-word names keep the parents\' own words',()=>{
+  const N=['Thunder','Wren','Black Allan','Copano Rickey','Linden','Shadowfax','Buttermilk','Ashton','Heron','Jessica','Domino','Black Beauty','Fable','Sparkplug','Northstar','Christopher','Strider','Gwynn','Mxyzptlk','Ixora'];
+  const words=new Set(N.flatMap(n=>n.split(' ')));let n=0;
+  for(const a of N)for(const b of N)if(a!==b){const r=foalName(a,b,new Set());n++;
+    for(const w of r.split(' '))if(!words.has(w))assert.doesNotMatch(w,/[^aeiouy'-]{3}/i,`${a} x ${b} = ${r}`);}
+  assert.equal(n,N.length*(N.length-1));});
+test('inbred foals cost points only when used: bred from, or the goal',()=>{
+  const H=(id,dam,sire)=>({id,dam,sire}),base=[H(0,null,null),H(1,null,null),H(2,null,null),H(3,null,null)];
+  const herd=[...base,H(4,0,1),H(5,0,1),H(6,4,5),H(7,4,5),H(8,0,3)]; // 6 and 7: foals of full siblings, inbred
+  assert.equal(inbredFoals(herd,6),1,'the inbred goal counts');assert.equal(inbredFoals(herd,8),0,'unused inbred foals cost nothing');
+  assert.equal(inbredFoals([...herd,H(9,6,3)],9),1,'an inbred foal bred from counts');
+  assert.equal(inbredFoals([...herd,H(9,4,8)],9),1,'parent and half-sibling share an ancestor');});
 test('more disease and adult greys count only with hidden genetics; more disease is worth ×3, decoys ×1.5',()=>{
   assert.equal(times('d'),1);assert.equal(times('rd'),3);assert.equal(times('hd'),6);assert.equal(times('rhd'),18);assert.equal(times('a'),1);assert.equal(times('ha'),3);
   assert.equal(NEEDS.d,'h');assert.equal(times('x'),1.5);assert.equal(times('rhdax'),40.5);
