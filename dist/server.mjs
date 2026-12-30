@@ -2039,6 +2039,34 @@ var TAIL = "M44 50C34 48 26 56 24 70C22 86 27 98 20 114C29 113 36 104 37 92C38 8
 var TAIL_IN = "M42 57C37 66 37 80 37 92C36 104 29 112 20 114C25 104 28 92 29 80C30 70 35 62 42 57Z";
 var TAIL_OUT = "M44 50C34 48 26 56 24 70C22 86 27 98 20 114C24 102 25 88 28 74C30 62 36 54 44 52Z";
 var STRANDS = "M41 55C33 64 31 80 30 94C29 104 25 110 21 113M37 54C30 62 28 76 27 90M150 10C142 14 136 22 130 31C124 39 116 46 109 50M146 19C140 27 134 37 127 45";
+var TOBZ = "M24 0H151C145 16 145 36 152 50C156 58 152 84 150 120H24Z";
+var TICK = [25, 17];
+var DAP = [29, 19];
+var ROAN = [[88, 72, 56, 32], [52, 70, 20, 22], [132, 42, 14, 24], [48, 96, 8, 10], [138, 96, 8, 10], [162, 42, 6, 5]];
+var VZ = [[92, 70, 40, 22], [56, 64, 18, 18], [130, 46, 14, 22], [96, 56, 40, 10]];
+var FRAME = [[96, 74, 1], [136, 64, 0.45], [122, 72, 0.7], [82, 72, 0.7]];
+var frameShape = (R, cx, cy, hw, hh) => {
+  const top = [], bot = [], n = 6, cl = ([x, y]) => [Math.max(58, Math.min(150, x)), Math.max(55, Math.min(92, y))];
+  for (let i = 0; i <= n; i++) {
+    const t = -1 + 2 * i / n, x = cx + t * hw, h = hh * Math.sqrt(Math.max(0.05, 1 - t * t)), lean = hw / n * 0.7 * (t < 0 ? -1 : 1);
+    top.push([x + lean, cy - h * (0.8 + R() * 0.35)], [x, cy - h * (0.4 + R() * 0.25)]);
+    bot.push([x, cy + h * (0.4 + R() * 0.25)], [x + lean, cy + h * (0.75 + R() * 0.3)]);
+  }
+  return poly([[cx - hw * 1.15, cy + (R() - 0.5) * hh * 0.4], ...top, [cx + hw * 1.15, cy + (R() - 0.5) * hh * 0.4], ...bot.reverse()].map(cl));
+};
+var scatter = (R, n, areas, gap) => {
+  const out = [], tot = areas.reduce((s, a) => s + a[4], 0);
+  for (let t = 0; out.length < n && t < n * 12; t++) {
+    let w = R() * tot, a = areas[0];
+    for (const x2 of areas) if ((w -= x2[4]) < 0) {
+      a = x2;
+      break;
+    }
+    const an = R() * Math.PI * 2, d = Math.sqrt(R()), x = a[0] + Math.cos(an) * a[2] * d, y = a[1] + Math.sin(an) * a[3] * d;
+    if (out.every(([u, v]) => Math.hypot(u - x, v - y) > gap)) out.push([x, y]);
+  }
+  return out;
+};
 var MUZZLE = "M176 36L190 40L190 60L172 58Z";
 var W = "#fbf8f2";
 var WF = "#e6e1d8";
@@ -2096,7 +2124,7 @@ function legShape(R, i, t, kind) {
 function look(g, adult = false) {
   const s = shows(g), pg = s.pigment, ph = (id) => s[id]?.[0], on = (id) => s[id]?.[2] ? s[id][0] : null;
   const base = pg.eumelanin === "absent" ? 0 : pg.eumelanin === "points" ? 1 : 2;
-  let r = ["#a9542a", "#8c4a27", "#8c4a27"][base], k = "#211a18", kb = "#2b2727", hair = null, eye = "#17110f", skin = null, freckle = false;
+  let r = ["#a9542a", "#8c4a27", "#8c4a27"][base], k = "#211a18", kb = "#29282d", hair = null, eye = "#17110f", skin = null, freckle = false;
   const m = on("matp");
   if (m === "single-cream") {
     r = "#d8a24c";
@@ -2133,15 +2161,16 @@ function look(g, adult = false) {
     kb = mix(kb, "#b9a8bb", 0.7);
   }
   let b = base === 2 ? kb : r, p = base === 0 ? mix(r, "#000000", 0.12) : k, mn = base === 0 ? mix(r, "#000000", 0.15) : mix(k, "#000000", 0.12);
+  const zv = base >= 1 && on("silver"), kk = zv ? mix(k, "#665248", 0.72) : k;
   const sh = base === 1 && !m ? ph("shade") : null;
   if (sh === "lightest") b = mix(b, "#b0501f", 0.45);
   else if (sh === "light") b = mix(b, "#a24c22", 0.25);
-  else if (sh === "dark") b = mix(b, k, 0.45);
-  else if (sh === "darkest") b = mix(b, k, 0.8);
-  if (on("silver")) {
-    if (base === 2) b = mix(b, "#6b4f3e", 0.75);
-    p = mix(p, "#6b4f3e", 0.45);
-    mn = "#ddd5c6";
+  else if (sh === "dark") b = mix(b, kk, 0.45);
+  else if (sh === "darkest") b = mix(b, kk, 0.8);
+  if (zv) {
+    if (base === 2) b = mix(b, "#665248", 0.75);
+    p = mix(kk, "#9a7a62", sh === "dark" || sh === "darkest" ? 0.5 : 0.3);
+    mn = mix(kk, "#efe0bf", 0.84);
   }
   if (hair) mn = hair;
   const fl = on("flaxen");
@@ -2149,7 +2178,7 @@ function look(g, adult = false) {
   const du = on("dun");
   let stripe = null;
   if (du === "dun") {
-    b = mix(b, base === 2 ? "#a9a39c" : "#f0d7b0", base === 2 ? 0.55 : 0.45);
+    b = mix(b, base === 2 ? "#b3a28f" : "#f0d7b0", base === 2 ? 0.55 : 0.45);
     stripe = mix(base === 0 ? mix(r, "#000000", 0.25) : k, "#000000", 0.1);
   }
   if (du === "primitive-marks") stripe = mix(base === 0 ? r : k, "#000000", 0.3);
@@ -2187,6 +2216,7 @@ function look(g, adult = false) {
     sh,
     so,
     pa,
+    zr: zv ? kk : null,
     to: !wh && on("tobiano") === "tobiano",
     fr: !wh && on("ednrb") === "frame-overo",
     kit: wh ? null : kit,
@@ -2200,7 +2230,7 @@ function look(g, adult = false) {
     lpEye: !!lp,
     pale: !!skin && !freckle
   };
-  if (gr === 2) Object.assign(L, { base: -1, eye: "#17110f", skin: null, freckle: false, stripe: null, sh: null, so: null, pa: null, ro: false, rb: null, pale: false });
+  if (gr === 2) Object.assign(L, { base: -1, eye: "#17110f", skin: null, freckle: false, stripe: null, sh: null, so: null, pa: null, zr: null, ro: false, rb: null, pale: false });
   return L;
 }
 var _h = 0;
@@ -2241,7 +2271,7 @@ function horseSVG(g, label, seed = 0, adult = false) {
     mn = mix(mn, "#e2ded8", st * 0.7);
   }
   if (L.gr === 2) st = 1;
-  const far = mix(b, "#000000", 0.22), farP = mix(p, "#000000", 0.2), shade = mix(b, "#000000", 0.3);
+  const far = mix(b, "#0e1424", 0.24), farP = mix(p, "#0e1424", 0.22), shade = mix(b, "#0e1424", 0.32);
   const gr = (n, a, c) => `<linearGradient id="${id + n}" x1="0" y1="78" x2="0" y2="140" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="${a}"/><stop offset=".52" stop-color="${c}"/></linearGradient>`;
   defs.push(gr("a", b, p), gr("f", far, farP));
   const legs = [0, 0, 0, 0], kinds = ["", "", "", ""], RL = S(2);
@@ -2331,63 +2361,79 @@ function horseSVG(g, label, seed = 0, adult = false) {
   let tick = null;
   const ticks = (dense) => {
     if (!tick) {
-      const R = S(19), z = n1(12 - dense * 4);
-      let d = "";
-      tick = id + "t";
-      for (let i = 0; i < 22; i++) d += `M${n1(R() * z)} ${n1(R() * z)}l.3 1.1`;
-      defs.push(`<pattern id="${tick}" width="${z}" height="${z}" patternUnits="userSpaceOnUse" patternTransform="rotate(${-12 - seed % 9})"><path d="${d}" stroke="${W}" stroke-width=".45" stroke-linecap="round"/></pattern>`);
+      const R = S(19), z = 12 - dense * 4, rot = -12 - seed % 9;
+      tick = [];
+      for (const [k, T, a] of [["t", TICK[0], rot], ["u", TICK[1], rot + 7]]) {
+        let d = "";
+        for (let i = 0, n = Math.round(8 * T * T / z / z); i < n; i++) {
+          const v = R();
+          d += `M${n1(R() * T)} ${n1(R() * T)}l${v < 0.33 ? ".2 1.2" : v < 0.66 ? ".3 1.1" : ".45 1"}`;
+        }
+        defs.push(`<pattern id="${id + k}" width="${T}" height="${T}" patternUnits="userSpaceOnUse" patternTransform="rotate(${a}) translate(${n1(R() * T)} ${n1(R() * T)})"><path d="${d}" stroke="${W}" stroke-width=".45" stroke-linecap="round"/></pattern>`);
+        tick.push(`url(#${id + k})`);
+      }
     }
-    return `url(#${tick})`;
+    return tick;
   };
+  const tickPaths = (d, dense, extra = "") => ticks(dense).map((f) => `<path d="${d}" fill="${f}"${extra}/>`).join("");
   let nm = 0;
   const fade = (els, fill, o = 1) => {
     const k = id + "m" + nm++;
     defs.push(`<mask id="${k}">${els.map(([x, y, rx, ry]) => `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="${sf("#ffffff", 1)}"/>`).join("")}</mask>`);
-    return `<path d="M24 0H192V142H24Z" fill="${fill}" mask="url(#${k})"${o < 1 ? ` opacity="${n1(o)}"` : ""}/>`;
+    return [].concat(fill).map((f) => `<path d="M24 0H192V142H24Z" fill="${f}" mask="url(#${k})"${o < 1 ? ` opacity="${n1(o)}"` : ""}/>`).join("");
   };
   if (L.ro) {
-    const d = S(8)(), body = [[90, 72, 70, 36], [136, 40, 18, 30]];
-    inner += fade(body, W, 0.22 + d * 0.15) + fade(body, ticks(d));
+    const R = S(8), d = R(), dk = L.sh === "dark" || L.sh === "darkest", cast = L.base === 2 || dk ? "#e2e8f3" : "#f7e3df";
+    const area = ROAN.map(([x, y, rx, ry]) => [x + (R() - 0.5) * 6, y + (R() - 0.5) * 4, rx * (0.85 + R() * 0.2), ry * (0.85 + R() * 0.2)]);
+    inner += fade(area, cast, (L.base === 2 || dk ? 0.3 : 0.2) + d * 0.22) + fade(area, ticks(d));
+    if (dk) inner += fade([[64, 82, 15, 11], [124, 86, 10, 8], [96, 90, 26, 7]], "#f3d2d2", 0.35 + d * 0.2);
+    if (d > 0.6) inner += `<path d="M42 93L48 104L54 93M132 93L138 104L144 93" fill="none" stroke="${p}" stroke-width="3" opacity=".5" stroke-linejoin="round"/>`;
+    if (R() < 0.25) inner += scatter(R, 2 + Math.floor(R() * 3), [[70, 74, 14, 10, 1]], 6).map(([x, y]) => blob(x, y, 3 + R() * 2.5, 2.5 + R() * 2, b, 0.85)).join("");
   }
   if (L.rb) {
     const d = S(9)(), sr = L.rb === "strong-rabicano", R = S(10);
     inner += fade([[58 + R() * 8, 80, sr ? 44 : 30, sr ? 26 : 18], [46, 64, 12, 14]], ticks(d)) + (sr ? `<g stroke="${W}" stroke-width="1.6" opacity=".7">${[82, 90, 98, 106].map((x) => `<path d="M${x} 66L${x - 2} 76M${x - 1} 80L${x - 3} 90"/>`).join("")}</g>` : "");
   }
   if (st) {
-    const RG = S(11), light = mix(b, "#ffffff", 0.45), dap = st === 1 ? RG() < 0.5 ? 0.25 : 0 : st < 0.3 ? 0.25 : st < 0.75 ? 0.7 : 0.4;
+    const RG = S(11), light = mix(b, "#ffffff", 0.45), dark = mix(b, "#3a3d48", 0.35), dap = st === 1 ? RG() < 0.5 ? 0.25 : 0 : st < 0.3 ? 0.25 : st < 0.75 ? 0.7 : 0.4;
     inner += blob(166, 30, 22, 19, mix(b, "#ffffff", 0.3), Math.min(0.8, st * 1.1));
     if (dap) {
-      const z = n1(14 + RG() * 6), c = z / 3, star = (cx, cy) => poly(ring(RG, cx, cy, c * 0.36, c * 0.33, 8, 0.35, RG()));
-      let d = "";
-      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) d += star((i + 0.5 + (RG() - 0.5) * 0.3) * c, (j + 0.5 + (RG() - 0.5) * 0.3) * c);
-      defs.push(`<pattern id="${id}d" width="${z}" height="${z}" patternUnits="userSpaceOnUse" patternTransform="rotate(${n1(RG() * 40)})"><path d="${d}" fill="${light}"/></pattern>`);
-      inner += fade([[94, 72, 52, 24], [56, 66, 20, 20], [130, 66, 14, 18]], `url(#${id}d)`, dap);
+      const tile = (k, T, r2, jag) => {
+        let d = "";
+        const w = (x, y) => [[x, y, T / 2, T / 2, 1]];
+        for (const [x, y] of scatter(RG, Math.round(T * T / (r2 * r2 * 9)), w(T / 2, T / 2), r2 * 2.3)) d += poly(ring(RG, x, y, r2 * (0.8 + RG() * 0.4), r2 * (0.7 + RG() * 0.35), 7, jag, RG() * 3));
+        defs.push(`<pattern id="${id}${k}" width="${T}" height="${T}" patternUnits="userSpaceOnUse" patternTransform="rotate(${n1(RG() * 40)})"><rect width="${T}" height="${T}" fill="${dark}" opacity=".22"/><path d="${d}" fill="${light}" stroke="${light}" stroke-width="${n1(r2 * 0.7)}" stroke-opacity=".35" stroke-linejoin="round"/></pattern>`);
+        return `url(#${id}${k})`;
+      };
+      const r = 1.9 + RG() * 0.6;
+      inner += fade([[58, 66, 22, 20], [84, 68, 18, 17]], tile("d", DAP[0], r, 0.25), dap) + fade([[112, 72, 20, 15], [130, 64, 12, 16], [94, 90, 28, 7], [62, 90, 12, 8]], tile("e", DAP[1], r * 0.62, 0.8), dap * 0.85);
     }
   }
   let spots = null;
-  const spotUse = (R, x, y, r, white) => {
+  const sk = {}, halo = mix(mix(b, "#6c6e78", 0.5), W, 0.45), sg = (c, a) => `<stop offset="${a}" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/>`;
+  const FILL = {
+    g: () => sg(b, 0.58),
+    w: () => sg(W, 0.45),
+    k: () => sg("#000", 0.58),
+    o: () => sg(mix(b, "#140f0c", 0.3), 0.58),
+    h: () => `<stop offset=".5" stop-color="${halo}" stop-opacity="0"/><stop offset=".74" stop-color="${halo}" stop-opacity=".6"/><stop offset="1" stop-color="${halo}" stop-opacity="0"/>`
+  };
+  const spotAt = (R, x, y, r) => ({ i: Math.floor(R() * 3), x, y, a: Math.round(-30 + R() * 40), sx: r * (1 + R() * 0.35), sy: r * (0.8 + R() * 0.2) });
+  const useOf = (s, k, f = 1) => {
     if (!spots) {
       spots = id + "p";
       const RP2 = S(12);
-      defs.push(`<radialGradient id="${spots}g"><stop offset=".58" stop-color="${b}"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient><radialGradient id="${spots}w"><stop offset=".45" stop-color="${W}"/><stop offset="1" stop-color="${W}" stop-opacity="0"/></radialGradient>` + [0.3, 0.5, 0.75].map((j, i) => `<path id="${spots + i}" d="${poly(ring(RP2, 0, 0, 1, 1, 16, j))}"/>`).join(""));
+      defs.push([0.3, 0.5, 0.75].map((j, i) => `<path id="${spots + i}" d="${poly(ring(RP2, 0, 0, 1, 1, 16, j))}"/>`).join(""));
     }
-    return `<use href="#${spots + Math.floor(R() * 3)}" fill="url(#${spots}${white ? "w" : "g"})" transform="translate(${n1(x)} ${n1(y)}) rotate(${Math.round(-30 + R() * 40)}) scale(${n1(r * (1 + R() * 0.35))} ${n1(r * (0.8 + R() * 0.2))})"/>`;
-  };
-  const scatter = (R, n, areas, gap) => {
-    const out = [], tot = areas.reduce((s, a) => s + a[4], 0);
-    for (let t = 0; out.length < n && t < n * 12; t++) {
-      let w = R() * tot, a = areas[0];
-      for (const x2 of areas) if ((w -= x2[4]) < 0) {
-        a = x2;
-        break;
-      }
-      const an = R() * Math.PI * 2, d = Math.sqrt(R()), x = a[0] + Math.cos(an) * a[2] * d, y = a[1] + Math.sin(an) * a[3] * d;
-      if (out.every(([u, v]) => Math.hypot(u - x, v - y) > gap)) out.push([x, y]);
+    if (!sk[k]) {
+      sk[k] = 1;
+      defs.push(`<radialGradient id="${spots}${k}">${FILL[k]()}</radialGradient>`);
     }
-    return out;
+    return `<use href="#${spots + s.i}" fill="url(#${spots}${k})" transform="translate(${n1(s.x)} ${n1(s.y)}) rotate(${s.a}) scale(${n1(s.sx * f)} ${n1(s.sy * f)})"/>`;
   };
+  const spotUse = (R, x, y, r, white) => useOf(spotAt(R, x, y, r), white ? "w" : "g");
   const WHOLE = [[92, 72, 54, 24, 10], [138, 42, 12, 20, 3], [168, 32, 9, 14, 2], [56, 76, 14, 20, 3]];
-  const varnish = (R, o) => [[171, 40, 6, 5], [128, 64, 8, 10], [126, 88, 6, 5], [56, 58, 8, 7], [64, 84, 6, 6], [139, 108, 4, 5], [46, 104, 4, 5]].map(([x, y, rx, ry]) => blob(x + (R() - 0.5) * 3, y + (R() - 0.5) * 3, rx * (0.8 + R() * 0.5), ry * (0.8 + R() * 0.5), b, o)).join("");
+  const varnish = (R, o, v) => `<g class="varnish">${[[171, 40, 6, 5], [128, 62, 8, 10], [56, 58, 8, 7], [143, 110, 3.5, 7], ...v ? [[126, 88, 6, 5], [64, 84, 6, 6]] : []].map(([x, y, rx, ry]) => blob(x + (R() - 0.5) * 3, y + (R() - 0.5) * 3, rx * (0.8 + R() * 0.5), ry * (0.8 + R() * 0.5), b, o)).join("")}</g>`;
   if (L.ma) {
     const R = S(13), e = 0.4 + R() * 0.5, top = [];
     for (let x = 30; x <= 150; x += 12) top.push([x, 58 + e * 22 + (R() - 0.5) * 8 - (x > 120 ? (x - 120) * 0.5 : 0)]);
@@ -2399,24 +2445,51 @@ function horseSVG(g, label, seed = 0, adult = false) {
   const LP = L.lp, RP = S(14);
   if (LP === "mottled" || LP === "varnish-roan") {
     const v = LP === "varnish-roan", d = RP();
-    const area = v ? [[92, 70, 74, 38], [160, 32, 26, 24]] : [[70 + RP() * 10, 72, 40, 24]];
-    inner += fade(area, W, v ? 0.5 : 0.15) + fade(area, ticks(0.5 + d * 0.5)) + varnish(RP, v ? 0.95 : 0.6);
+    const area = [[160, 22, 10, 9], ...Array.from({ length: v ? 8 : 5 }, () => {
+      const a = VZ[Math.floor(RP() * VZ.length)];
+      return [a[0] + (RP() - 0.5) * a[2], a[1] + (RP() - 0.5) * a[3], a[2] * (0.6 + RP() * 0.5), a[3] * (0.6 + RP() * 0.5)];
+    })];
+    if (v) area.push([48, 102, 8, 9], [138, 102, 8, 9]);
+    inner += fade(area, W, v ? 0.55 : 0.18) + fade(area, ticks(0.5 + d * 0.5)) + varnish(RP, v ? 0.95 : 0.6, v);
     inner += scatter(RP, v ? 4 : 7, [[70, 68, 30, 16, 3]], 5).map(([x, y]) => spotUse(RP, x, y, 0.8 + RP() * 0.8, true)).join("");
   }
-  const spotted = (n, areas, sz) => scatter(RP, n, areas, sz * 1.6).map(([x, y]) => spotUse(RP, x, y, sz * (0.6 + RP() * 0.6))).join("");
+  const MIX = /^(leopard|fewspot|blanket|semi-leopard)$/.test(LP) ? { o: RP() < 0.45 ? 0.15 + RP() * 0.35 : 0, h: RP() < 0.5 ? 0.25 + RP() * 0.5 : 0 } : null;
+  const sizeAt = (x, y) => x > 150 ? 0.55 : x > 126 && y < 60 ? 0.75 : y > 96 ? 0.6 : x < 64 ? 1.12 : 1;
+  let keys = "", tops = "", lpSz = 0;
+  const spotted = (n, areas, sz) => {
+    lpSz = sz;
+    for (const [x, y] of scatter(RP, n, areas, sz * 1.6)) {
+      const s = spotAt(RP, x, y, sz * (0.6 + RP() * 0.6) * sizeAt(x, y));
+      if (RP() < MIX.o) tops += useOf(s, "o");
+      else {
+        keys += useOf(s, "k");
+        if (RP() < MIX.h) tops += useOf(s, "h", 1.5);
+      }
+    }
+  };
+  const sheet = (d) => {
+    if (keys) defs.push(`<mask id="${id}K"><path d="M24 0H192V142H24Z" fill="#fff"/>${keys}</mask>`);
+    return `<path d="${d}" fill="${W}"${keys ? ` mask="url(#${id}K)"` : ""}/>` + tops;
+  };
   if (LP === "leopard") {
     const sz = 1.8 + RP() * 2.2;
-    inner += `<path d="M24 0H192V142H24Z" fill="${W}"/>` + spotted(Math.round(110 / sz / sz * 4 + 8), WHOLE, sz);
+    spotted(Math.round(110 / sz / sz * 4 + 8), WHOLE, sz);
+    inner += sheet("M24 0H192V142H24Z");
   }
-  if (LP === "fewspot") inner += `<path d="M24 0H192V142H24Z" fill="${W}"/>` + spotted(3 + Math.floor(RP() * 5), [[66, 82, 8, 6, 2], [124, 88, 5, 4, 1], [62, 70, 10, 8, 1]], 1.4 + RP());
+  if (LP === "fewspot") {
+    const rem = [[126, 88, 6, 5], [64, 84, 7, 6], [70, 70, 8, 6]].filter(() => RP() < 0.6);
+    spotted(3 + Math.floor(RP() * 5), [[66, 82, 8, 6, 2], [124, 88, 5, 4, 1], [62, 70, 10, 8, 1]], 1.4 + RP());
+    inner += sheet("M24 0H192V142H24Z") + rem.map(([x, y, rx, ry]) => blob(x, y, rx, ry, b, 0.4)).join("");
+  }
   if (LP === "blanket" || LP === "snowcap" || LP === "semi-leopard") {
-    const fx = LP === "semi-leopard" ? 118 + RP() * 20 : 72 + RP() * 36, j = () => (RP() - 0.5) * 8;
-    inner += `<path d="${smooth([[20, 30], [fx + j(), 36], [fx + j(), 56], [fx - 4 + j(), 68], [fx - 12 + j(), 78], [fx - 24, 86], [66, 96], [54, 100], [36, 98], [20, 84]])}" fill="${W}"/>`;
-    inner += scatter(RP, 6, [[fx - 4, 66, 4, 18, 1]], 3).map(([x, y]) => spotUse(RP, x + 5, y, 0.8 + RP() * 0.9, true)).join("");
+    const fx = LP === "semi-leopard" ? 118 + RP() * 20 : [64, 84, 104][Math.floor(RP() * 3)] + (RP() - 0.5) * 10, j = () => (RP() - 0.5) * 8;
+    const sheetD = smooth([[20, 30], [fx + j(), 36], [fx + j(), 56], [fx - 4 + j(), 68], [fx - 12 + j(), 78], [fx - 24, 86], [66, 96], [54, 100], [36, 98], [20, 84]]);
+    const front = scatter(RP, 6, [[fx - 4, 66, 4, 18, 1]], 3).map(([x, y]) => spotUse(RP, x + 5, y, 0.8 + RP() * 0.9, true)).join("");
     if (LP !== "snowcap") {
       const sz = 1.6 + RP() * 1.8;
-      inner += spotted(Math.round((fx - 30) / sz / 2.2), [[(fx + 30) / 2, 70, (fx - 36) / 2, 18, 1]], sz);
+      spotted(Math.max(3, Math.round((fx - 30) / sz / 2.2)), [[(fx + 30) / 2, 70, (fx - 36) / 2, 18, 1]], sz);
     }
+    inner += sheet(sheetD) + front;
   }
   if (sbE >= 0.12) {
     const R = S(15);
@@ -2424,13 +2497,13 @@ function horseSVG(g, label, seed = 0, adult = false) {
       inner += `<path d="M24 0H192V142H24Z" fill="${W}"/>`;
       let rem = "";
       for (const [x, y, rx, ry] of [[152, 14, 5, 6], [100, 62, 9, 6], [150, 40, 4, 5], [70, 64, 8, 6]]) if (R() < (sbE >= 0.96 ? 0.4 : 0.75)) rem += poly(ring(R, x + (R() - 0.5) * 8, y + (R() - 0.5) * 6, rx, ry, 11, 0.6));
-      if (rem) inner += `<path d="${rem}" fill="${b}"/><path d="${rem}" fill="${ticks(0.6)}"/>`;
+      if (rem) inner += `<path d="${rem}" fill="${b}"/>` + tickPaths(rem, 0.6);
       if (K === "almost-white") inner += `<path d="M24 0H192V106H24Z" fill="${b}" opacity=".12"/>`;
     } else {
       const y0 = 100 - sbE * 58, pts = [[34, 110]];
       for (let x = 34; x <= 150; x += 5) pts.push([x, y0 + ((x - 95) / 55) ** 2 * (30 - sbE * 12) + (R() - 0.5) * 7 - (R() < 0.2 ? 5 + R() * 7 : 0)]);
       pts.push([150, 110]);
-      inner += `<path d="${poly(pts)}" fill="${W}"/><path d="${poly(pts.map(([x, y], i) => [x, i && i < pts.length - 1 ? y - 7 : y]))}" fill="${ticks(0.5)}" opacity=".8"/>`;
+      inner += `<path d="${poly(pts)}" fill="${W}"/>` + tickPaths(poly(pts.map(([x, y], i) => [x, i && i < pts.length - 1 ? y - 7 : y])), 0.5, ' opacity=".8"');
       if (sbE > 0.6) inner += `<path d="${poly(ring(R, 140, 60, 8, 12, 12, 0.6))}${poly(ring(R, 72, 64, 10, 8, 12, 0.6))}" fill="${W}"/>`;
     }
   }
@@ -2445,38 +2518,42 @@ function horseSVG(g, label, seed = 0, adult = false) {
   }
   let maneW = false;
   if (L.to) {
-    const R = RT, c = [];
-    if (toE > 0.72) {
-      inner += `<path d="M24 0H150C146 20 148 40 154 56L148 120H24Z" fill="${W}"/>`;
-      maneW = true;
-      let sh = smooth(ring(R, 134 + R() * 6, 70 + R() * 6, 8 + R() * 5, 12 + R() * 6, 9, 0.3)) + smooth(ring(R, 58 + R() * 14, 66 + R() * 6, 10 + R() * 6, 13 + R() * 6, 9, 0.3));
-      if (R() < 0.5) sh += smooth(ring(R, 140, 40, 5 + R() * 3, 9 + R() * 4, 8, 0.3, -0.6));
-      inner += `<path d="${sh}" fill="${b}"/>`;
-    } else {
-      if (toE < 0.3) {
-        c.push([116 + R() * 12, 54, 3 + toE * 14, 16 + R() * 6]);
-        if (R() < 0.5) c.push([40, 60, 5 + R() * 4, 8 + R() * 4]);
-      } else {
-        const n = 2 + Math.floor(R() * 3);
-        for (let i = 0; i < n; i++) c.push([48 + (i + R() * 0.8) * 92 / n, 58 + R() * 10, 6 + toE * 16 + R() * 6, 22 + toE * 22 + R() * 8]);
+    const R = RT, cand = [116 + R() * 6, 80 + R() * 10, 40 + R() * 4], nC = toE < 0.3 ? 1 : toE < 0.6 ? 2 : 3, lo = 1 - toE;
+    const cr = (R() < 0.65 ? cand : [cand[1], cand[0], cand[2]]).slice(0, nC).sort((a, b2) => a - b2), edges = [22, ...cr];
+    if (cr[cr.length - 1] < 110) edges.push(128);
+    const disc = (x, y, r) => `M${n1(x - r)} ${n1(y)}a${n1(r)} ${n1(r)} 0 1 0 ${n1(2 * r)} 0a${n1(r)} ${n1(r)} 0 1 0 ${n1(-2 * r)} 0`;
+    let sh = "";
+    for (let i = 0; i < edges.length - 1; i++) {
+      const x0 = edges[i], x1 = edges[i + 1], n = Math.max(1, Math.round((x1 - x0) / 26)), half = (x1 - x0) / n / 2;
+      for (let k = 0; k < n; k++) {
+        const cx = x0 + half * (2 * k + 1), r = half + lerp(1, 18, lo) - toE * 6 + R() * 4;
+        if (r < 5) continue;
+        sh += disc(cx + (R() - 0.5) * 4, lerp(70, 74, lo) + (R() - 0.5) * 8, r);
+        for (let m = R() < 0.6 ? 2 : 1; m--; ) {
+          const t = R() < 0.5 ? -1 : 1;
+          sh += disc(cx + (R() - 0.5) * half, 72 + t * (r * 0.55 + R() * 4), r * (0.45 + R() * 0.25));
+        }
       }
-      inner += `<path d="${c.map(([x, y, rx, ry]) => smooth(ring(R, x, y, rx, ry, 9, 0.35))).join("")}" fill="${W}"/>`;
-      maneW = c.some(([x, y, rx]) => x + rx > 122);
-      if (toE > 0.4 && R() < 0.35) {
-        const [x, y] = c[0];
-        inner += Array.from({ length: 2 + Math.floor(R() * 3) }, () => spotUse(R, x + (R() - 0.5) * 8, y + (R() - 0.5) * 12, 0.9 + R() * 0.8)).join("");
-      }
+    }
+    const nk = [[146, 24], [139, 36], [131, 48], [124, 58]], keep = Math.round(lo * 1.25 * nk.length + (cr[cr.length - 1] < 110 ? 2 : 0));
+    for (let k = 0; k < Math.min(nk.length, keep); k++) sh += disc(nk[k][0] + (R() - 0.5) * 3, nk[k][1] + (R() - 0.5) * 3, 9 + lo * 7 + R() * 3);
+    if (lo > 0.3) sh += disc(140 + (R() - 0.5) * 4, 76, 8 + lo * 10);
+    defs.push(`<mask id="${id}T"><path d="${TOBZ}" fill="#fff"/><path d="${sh}" fill="#000"/></mask>`);
+    inner += `<path d="M24 0H192V142H24Z" fill="${W}" mask="url(#${id}T)"/>`;
+    maneW = toE > 0.72 || cr[cr.length - 1] >= 110 && toE > 0.25;
+    if (toE > 0.4 && R() < 0.35) {
+      const x = cr[0];
+      inner += Array.from({ length: 2 + Math.floor(R() * 3) }, () => spotUse(R, x + (R() - 0.5) * 6, 56 + R() * 10, 0.9 + R() * 0.8)).join("");
     }
   }
   if (L.fr && frE > 0.2) {
-    const R = RO, n = frE < 0.4 ? 1 : 1 + Math.floor(R() * 3);
+    const R = RO, n = frE < 0.4 ? 1 : frE < 0.7 ? 2 + (R() < 0.5) : 4;
     let d = "";
     for (let i = 0; i < n; i++) {
-      const ry = 4 + frE * 9, cy = Math.max(58 + ry, Math.min(90 - ry, 72 + (R() - 0.5) * 14));
-      d += poly(ring(R, 66 + R() * 58, cy, 8 + frE * 22, ry, 14, 0.7));
+      const [cx, cy, w] = FRAME[i];
+      d += frameShape(R, cx + (R() - 0.5) * 6, cy + (R() - 0.5) * 4, (10 + frE * 22) * w, (4 + frE * 8) * Math.sqrt(w));
     }
-    if (frE > 0.3 && R() < 0.6) d += poly(ring(R, 136 + R() * 4, 60, 4 + frE * 4, 5 + frE * 5, 10, 0.6));
-    inner += `<path d="${d}" fill="${W}"/>`;
+    inner += `<path class="frame" d="${d}" fill="${W}"/>`;
   }
   let pinkNose = false;
   inner += `<path d="${MUZZLE}" fill="${L.skin || "#1f1917"}" opacity="${L.skin ? 0.7 : L.base === 0 ? 0.15 : 0.35}"/>`;
@@ -2500,7 +2577,7 @@ function horseSVG(g, label, seed = 0, adult = false) {
       d += faceBand(R, 0, 9.8, 8.5 + R() * 3, 11 + R() * 4, jag);
       pinkNose = true;
     }
-    inner += `<path d="${d}" fill="${W}"/>`;
+    inner += `<path class="face" d="${d}" fill="${W}"/>`;
   }
   if (pinkNose) inner += blob(184.5, 50.5, face.lvl === 1 ? 3 : 7, face.lvl === 1 ? 3.5 : 8, L.skin || PINK, 0.85);
   else if (L.gr && !L.skin) inner += blob(181, 49, 8, 8, "#2a2522", 0.55);
@@ -2509,18 +2586,19 @@ function horseSVG(g, label, seed = 0, adult = false) {
     const R = S(16);
     inner += [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => blob(i < 6 ? 174 + R() * 13 : 157 + R() * 12, i < 6 ? 42 + R() * 13 : 22 + R() * 10, 1 + R() * 1.4, 0.8 + R(), "#7a5048", 0.8)).join("");
   }
-  defs.push(`<linearGradient id="${id}v" x1="0" y1="72" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1a1008" stop-opacity="0"/><stop offset="1" stop-color="#1a1008" stop-opacity=".26"/></linearGradient>`);
-  inner += `<path d="M24 60H160V106H24Z" fill="url(#${id}v)"/>` + blob(78, 53, 34, 6, "#ffffff", 0.3) + `<path d="M135 56C128 66 125 76 127 88M70 56C61 64 59 76 65 88" fill="none" stroke="#000" stroke-width="1.2" opacity=".1"/>`;
+  defs.push(`<linearGradient id="${id}v" x1="0" y1="72" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#121a30" stop-opacity="0"/><stop offset="1" stop-color="#121a30" stop-opacity=".26"/></linearGradient>`);
+  inner += `<path d="M24 60H160V106H24Z" fill="url(#${id}v)"/>` + blob(78, 53, 34, 6, "#fff0d4", 0.32) + `<path d="M135 56C128 66 125 76 127 88M70 56C61 64 59 76 65 88" fill="none" stroke="#000" stroke-width="1.2" opacity=".1"/>`;
   const allWhite = LP === "leopard" || LP === "fewspot" || sbE >= 0.92 || spE >= 0.95, RW = S(17), legW = legs.map((t, i) => t && !(allWhite && i > 1) ? `<path d="${legShape(RW, i, t, kinds[i])}" fill="${i < 2 ? WF : W}"/>` : "");
   const hoof = legs.map((t) => t && t < 134 || L.pale || L.wh ? "#c9ad8c" : "#3a322d");
   const stripes = L.lp ? `<g stroke="#2a221d" stroke-width=".9" opacity=".6"><path d="M45 134L45 140M48 134L49 140M137 134L137 140M140 134L141 140"/></g>` : "";
-  const legSpots = LP === "leopard" ? scatter(RP, 6, [[46, 120, 5, 14, 1], [138, 120, 5, 14, 1]], 5).map(([x, y]) => spotUse(RP, x, y, 1.6 + RP())).join("") : "";
+  const legSpot = (areas) => LP === "leopard" ? scatter(RP, 6, areas, 4).map(([x, y]) => spotUse(RP, x, y, lpSz * (0.6 + RP() * 0.6) * sizeAt(x, y))).join("") : "";
+  const legSpots = legSpot([[46, 118, 4, 17, 1], [138, 118, 4, 17, 1]]), farSpots = legSpot([[60, 118, 4, 16, 1], [128, 118, 4, 16, 1]]);
   const RH = S(18), tw = L.to && (toE > 0.3 || RH() < 0.5) ? (RH() < 0.5 ? TAIL_IN : TAIL_OUT) + (toE > 0.72 && RH() < 0.5 ? RH() < 0.5 ? TAIL_OUT : TAIL_IN : "") : "";
   const tailW = (tw ? `<path d="${tw}" fill="${W}"/>` : "") + (L.ma ? `<path d="${TAIL}" fill="${W}"/><path d="M40 56C34 66 32 82 30 96C28 104 25 110 22 113" fill="none" stroke="${mn}" stroke-width="2.2" opacity=".8"/>` : "") + (L.rb ? `<g stroke="${W}" stroke-width="2.4" opacity=".85"><path d="M30 58L41 60M28 64L39 66M27 70L38 72"/></g>` : "");
   const maneWhite = maneW ? `<path d="M123 48C126 52 131 50 133 44C137 45 140 40 140 34L128 27C121 37 113 45 105 50C111 53 118 52 123 48Z" fill="${W}" opacity=".95"/>` : L.ma ? `<path d="M140 34C145 33 146 27 146 22L134 18C126 30 118 42 108 50C120 50 132 44 140 34Z" fill="${W}" opacity=".9"/>` : "";
   const strands = `<path d="${STRANDS}" fill="none" stroke="${mix(mn, "#000000", 0.35)}" stroke-width=".8" opacity=".35"/>`;
   const eye = L.lpEye ? `<circle cx="163.5" cy="27" r="3.6" fill="${W}"/>` : "", iris = blueEye && L.eye === "#17110f" ? "#5d9fd0" : L.eye;
-  return `<svg viewBox="12 0 180 146" role="img" aria-label="${label}"><defs>${defs.join("")}<clipPath id="${id}c"><path d="${BODY}"/><path d="${LEGS[2]}"/><path d="${LEGS[3]}"/></clipPath><clipPath id="${id}l"><path d="${LEGS[2]}"/><path d="${LEGS[3]}"/></clipPath><clipPath id="${id}g"><path d="${LEGS[0]}"/><path d="${LEGS[1]}"/></clipPath></defs><ellipse cx="96" cy="140" rx="68" ry="5" fill="#000" opacity=".18"/><path d="${LEGS[0]}${LEGS[1]}" fill="url(#${id}f)"/><g clip-path="url(#${id}g)">${mealyLegs ? `<path d="M40 80H140V${mealyLegs}H40Z" fill="${mix(b, "#f6e6c4", 0.7)}" opacity=".35"/>` : ""}${legW[0]}${legW[1]}</g><path d="${HOOF[0]}${HOOF[1]}" fill="${mix(hoof[0], "#000000", 0.2)}"/><path d="${TAIL}" fill="${mn}"/>${tailW}<path d="${LEGS[2]}${LEGS[3]}" fill="url(#${id}a)"/><path d="${BODY}" fill="${b}"/><g clip-path="url(#${id}c)">${inner}</g><g clip-path="url(#${id}l)">${legW[2]}${legW[3]}${legSpots}</g><path d="${HOOF[2]}" fill="${hoof[2]}"/><path d="${HOOF[3]}" fill="${hoof[3]}"/>${stripes}<path d="${MANE}${LOCK}" fill="${mn}"/>${maneWhite}${strands}<path d="M152 53C156 47 155 40 151 35" fill="none" stroke="${shade}" stroke-width="1.5" opacity=".5"/>${eye}<circle cx="163.5" cy="27" r="2.5" fill="${iris}"/><circle cx="164.2" cy="26.2" r=".8" fill="#fff"/><ellipse cx="181" cy="47" rx="1.6" ry="1.1" fill="#2a1d1a" opacity=".7"/></svg>`;
+  return `<svg viewBox="12 0 180 146" role="img" aria-label="${label}"><defs>${defs.join("")}<clipPath id="${id}c"><path d="${BODY}"/><path d="${LEGS[2]}"/><path d="${LEGS[3]}"/></clipPath><clipPath id="${id}l"><path d="${LEGS[2]}"/><path d="${LEGS[3]}"/></clipPath><clipPath id="${id}g"><path d="${LEGS[0]}"/><path d="${LEGS[1]}"/></clipPath></defs><ellipse cx="96" cy="140" rx="68" ry="5" fill="#000" opacity=".18"/><path d="${LEGS[0]}${LEGS[1]}" fill="url(#${id}f)"/><g clip-path="url(#${id}g)">${mealyLegs ? `<path d="M40 80H140V${mealyLegs}H40Z" fill="${mix(b, "#f6e6c4", 0.7)}" opacity=".35"/>` : ""}${legW[0]}${legW[1]}${farSpots}</g><path d="${HOOF[0]}${HOOF[1]}" fill="${mix(hoof[0], "#000000", 0.2)}"/><path d="${TAIL}" fill="${mix(mn, b, 0.14)}"/>${L.zr ? `<path d="M43 52C36 56 33 64 33 76" fill="none" stroke="${L.zr}" stroke-width="3.5" opacity=".5"/>` : ""}${tailW}<path d="${LEGS[2]}${LEGS[3]}" fill="url(#${id}a)"/><path d="${BODY}" fill="${b}"/><g clip-path="url(#${id}c)">${inner}</g><g clip-path="url(#${id}l)">${legW[2]}${legW[3]}${legSpots}</g><path d="${HOOF[2]}" fill="${hoof[2]}"/><path d="${HOOF[3]}" fill="${hoof[3]}"/>${stripes}<path d="${MANE}${LOCK}" fill="${mn}"/>${L.zr ? `<path d="M152 9C143 10 136 15 130 24C123 35 114 45 106 50" fill="none" stroke="${L.zr}" stroke-width="2.6" opacity=".55"/>` : ""}${strands}${maneWhite}<path d="M152 53C156 47 155 40 151 35" fill="none" stroke="${shade}" stroke-width="1.5" opacity=".5"/>${eye}<circle cx="163.5" cy="27" r="2.5" fill="${iris}"/><circle cx="164.2" cy="26.2" r=".8" fill="#fff"/><ellipse cx="181" cy="47" rx="1.6" ry="1.1" fill="#2a1d1a" opacity=".7"/></svg>`;
 }
 
 // src/shared/tree.js
