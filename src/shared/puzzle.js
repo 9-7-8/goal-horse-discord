@@ -10,9 +10,10 @@ const MODS=[ // id, name, times, what it does
   ['r','Random codes',3,'you pick only a foal\'s coat and sex, and its exact code falls by chance.'],
   ['h','Hidden genetics',2,'the starting herd\'s and the goal\'s codes are hidden. With random codes on too, every code is hidden.'],
   ['d','More disease',2,'the starting herd carries far more lethal genes, and the goal foal must be healthy. Only with random codes.'],
-  ['a','Adult greys',1.5,'grey horses are drawn fully grey, so the colour under the grey can\'t be seen. Only with hidden genetics.']];
+  ['a','Adult greys',1.5,'grey horses are drawn fully grey, so the colour under the grey can\'t be seen. Only with hidden genetics.'],
+  ['w','No dominant white',0.7,'no starting horse carries dominant white, so no foal can have it either. Only with hidden genetics.']];
 // Some modifiers count only with another on: adult greys needs hidden genetics, more disease needs random codes.
-const NEEDS={a:'h',d:'r'};
+const NEEDS={a:'h',d:'r',w:'h'};
 const real=mods=>[...mods].filter(k=>!NEEDS[k]||mods.includes(NEEDS[k])).join('');
 const NAMES='Juniper,Bramble,Clover,Thistle,Marigold,Fennel,Sorrel,Willow,Aspen,Hazel,Rowan,Sage,Linden,Yarrow,Tansy,Heather,Laurel,Poppy,Cedar,Maple,Alder,Bracken,Cricket,Sparrow,Wren,Lark,Finch,Magpie,Plover,Heron,Kestrel,Merlin,Osprey,Swift,Dapper,Biscuit,Pepper,Nutmeg,Cinnamon,Ginger,Saffron,Paprika,Treacle,Toffee,Pretzel,Waffle,Pumpkin,Acorn,Hickory,Walnut,Pecan,Almond,Quince,Damson,Cherry,Apricot,Fig,Olive,Barley,Oats,Rye,Millet,Harvest,Autumn,Winter,Solstice,Equinox,Comet,Orbit,Nova,Eclipse,Meteor,Lantern,Ember,Cinder,Flint,Slate,Granite,Pebble,Cobble,Quartz,Agate,Jasper,Garnet,Opal,Topaz,Pearl,Coral,Tide,Ripple,Brook,River,Delta,Harbor,Anchor,Compass,Voyage,Drift,Mist,Drizzle,Thunder,Zephyr,Gale,Breeze,Storm,Rainy,Puddle,Meadow,Prairie,Canyon,Mesa,Summit,Ridge,Valley,Fable,Riddle,Rhyme,Sonnet,Ballad,Waltz,Tango,Polka,Fiddle,Banjo,Cello,Piccolo,Tempo,Domino,Checkers,Puzzle,Rook,Bishop,Knight,Jubilee,Carnival,Ribbon,Velvet,Tweed,Denim,Calico,Gingham,Paisley,Button,Thimble,Bobbin'.split(',');
 const LV={easy:0,medium:1,hard:2};
@@ -33,8 +34,13 @@ const dailyIndex=(level,day)=>Math.floor(mulberry((day*3+LV[level])*2654435761|0
 const times=mods=>MODS.reduce((t,m)=>real(mods).includes(m[0])?t*m[2]:t,1);
 const modLetters=mods=>MODS.filter(m=>real(mods).includes(m[0])).map(m=>m[0]).join('');
 
+// No dominant white: a puzzle with dominant white anywhere (goal, or either starting herd) gives way to the next one
+// without it, so par stays exact. The puzzle keeps its own number.
+const KW=LOCI.findIndex(L=>L.al.some(a=>/^W\d/.test(a))),isW=a=>a>=0&&/^W\d/.test(LOCI[KW].al[a]);
+const hasW=b=>[b.g,...b.p,...b.s].some(c=>dec(c).g[KW].some(isW));
 function puzzle(level,index,mods){
-  mods=real(mods);const b=BANK[level][index],sick=mods.includes('d'),pool=(sick?b.s:b.p).map(s=>dec(s)),goal=dec(b.g).g;
+  mods=real(mods);let j=index;if(mods.includes('w')){const L=BANK[level];for(let k=0;k<L.length&&hasW(L[j]);k++)j=(j+1)%L.length;}
+  const b=BANK[level][j],sick=mods.includes('d'),pool=(sick?b.s:b.p).map(s=>dec(s)),goal=dec(b.g).g;
   // the genes in play: any the starting herd or the goal has other than plain copies of, and always extension and agouti
   return{level,index,mods,healthy:sick,random:mods.includes('r'),hidden:mods.includes('h'),adult:mods.includes('a'),goal,pool,
     active:LOCI.map((_,l)=>l).filter(l=>LOCI[l].always||pool.some(h=>!isPlain(l,h.g[l]))||!isPlain(l,goal[l])),par:b.r,parFoals:sick?b.fs:b.f};

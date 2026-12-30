@@ -62,7 +62,7 @@ test('settings come first, and a modifier that needs another stays locked until 
   const x=await up();try{
     const p=page(x,{seed:5}),{D}=p;await p.ready();const G=D.getElementById('game'),btn=k=>D.querySelector(`[data-mod=${k}]`);
     assert.ok(G.classList.contains('setting'));
-    assert.ok(btn('d').disabled,'more disease locked without random codes');assert.ok(btn('a').disabled,'adult greys locked without hidden genetics');
+    assert.ok(btn('d').disabled,'more disease locked without random codes');assert.ok(btn('a').disabled,'adult greys locked without hidden genetics');assert.ok(btn('w').disabled,'no dominant white locked without hidden genetics');
     press(D,'[data-mod=r]');press(D,'[data-mod=d]');press(D,'[data-mod=h]');press(D,'[data-mod=a]');
     press(D,'#bStart');assert.ok(!G.classList.contains('setting'));
     assert.match(D.getElementById('sum').textContent,/Random codes · Hidden genetics · More disease · Adult greys \(×18\)/);

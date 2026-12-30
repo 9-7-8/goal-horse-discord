@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {app,dayIn} from '../src/server/app.js';import {discord} from '../src/server/discord.js';import {store} from '../src/server/store.js';
-import {puzzle,times,replay,dailyIndex,BANK,MODS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName,NL} from '../src/shared/engine.js';import {solve} from './solver.js';
+import {puzzle,times,replay,dailyIndex,BANK,MODS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName,NL,LOCI} from '../src/shared/engine.js';import {solve} from './solver.js';
 const {publicKey,privateKey}=generateKeyPairSync('ed25519'),pub=publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('hex');
 const root=path.resolve(import.meta.dirname,'..');
 async function up(){
@@ -96,6 +96,13 @@ test('friends play the same daily in their own time and see each other\'s scores
 test('more disease counts only with random codes, adult greys only with hidden genetics',()=>{
   assert.equal(times('d'),1);assert.equal(times('rd'),6);assert.equal(times('a'),1);assert.equal(times('ha'),3);
   assert.throws(()=>replay({level:'easy',index:0,mods:'d',foals:[]}),/unknown modifiers/);
+  assert.equal(times('w'),1);assert.equal(times('hw'),1.4);});
+test('no dominant white: no starting horse or goal in any puzzle carries it, and each stays winnable at par',()=>{
+  const KW=LOCI.findIndex(L=>L.al.some(a=>/^W\d/.test(a))),isW=a=>a>=0&&/^W\d/.test(LOCI[KW].al[a]);let swapped=0;
+  for(const l in BANK)for(let i=0;i<BANK[l].length;i++){const P=puzzle(l,i,'hw');assert.ok(![P.goal,...P.pool.map(h=>h.g)].some(g=>g[KW].some(isW)),`${l} ${i}`);
+    assert.ok(!puzzle(l,i,'rhdw').pool.some(h=>h.g[KW].some(isW)));if(P.goal.join()!==puzzle(l,i,'h').goal.join())swapped++;
+    const g=replay({level:l,index:i,mods:'hw',foals:solve(P)});assert.equal(g.winner.gen,P.par);}
+  assert.ok(swapped>0&&swapped<40,'only the puzzles with dominant white give way: '+swapped);
   assert.notDeepEqual(puzzle('easy',0,'rd').pool.map(h=>h.g),puzzle('easy',0,'r').pool.map(h=>h.g),'the disease herd is used');});
 test('every puzzle in every mix can be won at par, and the server agrees',()=>{
   let n=0;for(const l in BANK)for(let i=0;i<BANK[l].length;i++)for(const m of['']){const P=puzzle(l,i,m),g=replay({level:l,index:i,mods:m,foals:solve(P)});assert.equal(g.winner.gen,P.par);assert.ok(g.points.eg===0);n++;}
