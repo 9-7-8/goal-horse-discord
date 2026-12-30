@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {app,dayIn} from '../src/server/app.js';import {discord} from '../src/server/discord.js';import {store} from '../src/server/store.js';
-import {BANK_ID,NEEDS,foalName,inbredFoals,puzzle,times,replay,dailyIndex,BANK,MODS,LEVELS} from '../src/shared/puzzle.js';import {questsFor,questsDone,streakOf,weekOf,QUESTS} from '../src/shared/quests.js';import {mulberry,possible,coatName,isPlain,vetIssues,NL,LOCI} from '../src/shared/engine.js';import {solve,plan} from './solver.js';import {horseSVG} from '../src/shared/horse.js';
+import {BANK_ID,NEEDS,foalName,inbredFoals,puzzle,times,replay,dailyIndex,BANK,MODS,LEVELS} from '../src/shared/puzzle.js';import {questsFor,questsDone,streakOf,weekOf,QUESTS} from '../src/shared/quests.js';import {mulberry,possible,coatName,isPlain,vetIssues,NL,LOCI,ID,COAT,plainHorse,lostTo} from '../src/shared/engine.js';import {solve,plan} from './solver.js';import {horseSVG} from '../src/shared/horse.js';
 const {publicKey,privateKey}=generateKeyPairSync('ed25519'),pub=publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('hex');
 const root=path.resolve(import.meta.dirname,'..');
 async function up(){
@@ -111,6 +111,49 @@ test('tobiano and frame patches are drawn per horse: the same horse always looks
   for(const k of['frame','tobiano']){const gs=found[k].slice(0,8);assert.ok(gs.length>=4,k);
     assert.equal(svg(gs[0],3),svg(gs[0],3));assert.notEqual(svg(gs[0],3),svg(gs[0],4));
     assert.equal(new Set(gs.map((g,i)=>svg(g,i))).size,gs.length);}});
+// Horses for the drawing tests, by locus id and allele tokens: {extension:['e','e'], ...} over a plain horse.
+const horse=spec=>{const g=plainHorse(false);for(const[id,[a,b]]of Object.entries(spec)){const L=LOCI[ID[id]],i=L.al.indexOf(a),j=L.al.indexOf(b);assert.ok(i>=0&&j>=0,id+' '+a+b);g[ID[id]]=i<=j?[i,j]:[j,i];}return g;};
+const pic=(spec,sd,adult=false)=>horseSVG(horse(spec),'',sd,adult).replace(/\bh\d+/g,'h'); // each picture gets its own ids; the shapes are what count
+const BASE={chestnut:{extension:['e','e']},bay:{extension:['E','E'],agouti:['A','A']},black:{extension:['E','E'],agouti:['a','a']}};
+const LOOKS={markings:{markings:['M1','m']},broad:{markings:['M2','M2']},mottled:{leopard:['LP','lp']},varnish:{leopard:['LP','LP']},leopard:{leopard:['LP','lp'],patn1:['PATN1','n']},
+  fewspot:{leopard:['LP','LP'],patn1:['PATN1','n']},blanket:{leopard:['LP','lp'],patn2:['PATN2','n']},snowcap:{leopard:['LP','LP'],patn2:['PATN2','n']},
+  semi:{leopard:['LP','lp'],patn1:['PATN1','n'],patn2:['PATN2','n']},sabino:{kit:['SB1','N']},nearWhite:{kit:['SB1','SB1']},splash:{mitf:['SW1','N']},splash2:{pax3:['SW2','N']},
+  frame:{ednrb:['O','N']},tobiano:{tobiano:['To','to']},manchado:{manchado:['ma','ma']},roan:{roan:['Rn','rn']},rabicano:{rabicano:['Rb','rb']},grey:{grey:['G3','N']},
+  pangare:{pangare:['Pa2','pa']},sooty:{sooty:['S2','s']},champagne:{champagne:['Ch','c']},silver:{silver:['Z','z']}};
+test('every coat look is drawn per horse: the same horse always looks the same, different horses differ',{timeout:60000},()=>{
+  for(const[k,spec]of Object.entries(LOOKS))for(const[b,bs]of Object.entries(BASE)){const g={...bs,...spec};
+    if(k==='silver'&&b==='chestnut'||k==='pangare'&&b==='black'||k==='sooty'&&b==='black')continue; // nothing shows there (tested below)
+    assert.equal(pic(g,7),pic(g,7),k+' on '+b);assert.notEqual(pic(g,7),pic({...bs},7),k+' on '+b+' shows');
+    if(!['champagne','silver','pangare','sooty','fewspot','markings'].includes(k))assert.equal(new Set([1,2,3,4,5,6].map(s=>pic(g,s))).size,6,k+' on '+b+': six horses, six patterns');}});
+test('each gene\'s look appears only where its outcome shows',{timeout:60000},()=>{
+  const spots=s=>(s.match(/href="#hp\d"/g)||[]).length,dapples=s=>s.includes('id="hd"'),ticks=s=>s.includes('id="ht"'),white=s=>s.includes('#fbf8f2');
+  for(const[b,bs]of Object.entries(BASE))for(const sd of[1,2,3]){const plain=pic(bs,sd);
+    // a plain horse: no white, no spots, no dapples, no white hairs
+    assert.ok(!white(plain)&&!spots(plain)&&!dapples(plain)&&!ticks(plain),b);
+    // the PATN modifiers do nothing without LP; with it, the spotted outcomes have spots and the unspotted ones none
+    for(const m of[{patn1:['PATN1','n']},{patn2:['PATN2','n']},{patn1:['PATN1','PATN1'],patn2:['PATN2','n']}])assert.equal(pic({...bs,...m},sd),plain,b+' PATN alone');
+    for(const k of['leopard','semi','blanket'])assert.ok(spots(pic({...bs,...LOOKS[k]},sd))>=2,b+' '+k+' has spots');
+    for(const k of['snowcap','markings','sabino','splash','roan','grey','manchado'])assert.ok(!/href="#hp\d" fill="url\(#hpg\)"/.test(pic({...bs,...LOOKS[k]},sd)),b+' '+k+': no dark spots');
+    // dapples only on a grey; white hairs only where an outcome mixes them in
+    for(const[k,spec]of Object.entries(LOOKS))if(k!=='grey')assert.ok(!dapples(pic({...bs,...spec},sd)),b+' '+k+': no dapples');
+    for(const k of['markings','tobiano','frame','splash','leopard','blanket','grey','pangare'])assert.ok(!ticks(pic({...bs,...LOOKS[k]},sd)),b+' '+k+': no white hairs');
+    for(const k of['roan','rabicano','mottled','varnish'])assert.ok(ticks(pic({...bs,...LOOKS[k]},sd)),b+' '+k+': white hairs');}
+  // silence: pangare and sooty change nothing on a true black (E_ aa), silver nothing on a chestnut
+  for(const sd of[1,2,3]){assert.equal(pic({...BASE.black,...LOOKS.pangare},sd),pic(BASE.black,sd),'no pangare on black');assert.equal(pic({...BASE.black,...LOOKS.sooty},sd),pic(BASE.black,sd),'no sooty on black');
+    assert.equal(pic({...BASE.chestnut,...LOOKS.silver},sd),pic(BASE.chestnut,sd),'no silver on chestnut');
+    for(const b of['chestnut','bay'])assert.notEqual(pic({...BASE[b],...LOOKS.pangare},sd),pic(BASE[b],sd),'pangare on '+b);}});
+test('hidden genetics: a picture shows only what the coat shows, and an adult grey nothing of the colour under it',{timeout:120000},()=>{
+  const R=mulberry(11),rand=()=>{const g=plainHorse(false);for(let l=0;l<COAT;l++){const n=LOCI[l].al.length,i=Math.floor(R()*n),j=Math.floor(R()*n);if(R()<.4||l<2)g[l]=i<=j?[i,j]:[j,i];}return g;};
+  const svg=(g,sd,a=false)=>horseSVG(g,'',sd,a).replace(/\bh\d+/g,'h');let n=0,greys=0;
+  for(let t=0;t<300;t++){const g=rand();if(lostTo(g))continue;n++;
+    // one copy of each hidden health gene, a manchado or pearl copy that doesn't show: the same picture
+    const c=g.map(p=>[...p]);for(let l=COAT;l<NL;l++)c[l]=[0,LOCI[l].p].sort((a,b)=>a-b);
+    for(const[id,tok]of[['manchado','ma'],['matp','prl']]){const l=ID[id],x=LOCI[l].al.indexOf(tok);if(isPlain(l,g[l]))c[l]=[x,LOCI[l].p].sort((a,b)=>a-b);}
+    if(!lostTo(c))assert.equal(svg(c,t),svg(g,t),'carried genes change nothing');
+    // an adult grey with no white pattern: one look whatever its base, dilutions, sooty, pangare, roan or rabicano
+    const gg=g.map(p=>[...p]);gg[ID.grey]=[0,LOCI[ID.grey].p];for(const id of['tobiano','ednrb','kit','mitf','pax3','markings','manchado','leopard','brindle'])gg[ID[id]]=[LOCI[ID[id]].p,LOCI[ID[id]].p];
+    if(!lostTo(gg)){greys++;assert.equal(svg(gg,5,true),pic({grey:['G3','N']},5,true),'adult grey '+coatName(gg));}}
+  assert.ok(n>150&&greys>150,n+' '+greys);});
 test('a blended foal name never has three consonants in a row; two-word names keep the parents\' own words',()=>{
   const N=['Thunder','Wren','Black Allan','Copano Rickey','Linden','Shadowfax','Buttermilk','Ashton','Heron','Jessica','Domino','Black Beauty','Fable','Sparkplug','Northstar','Christopher','Strider','Gwynn','Mxyzptlk','Ixora'];
   const words=new Set(N.flatMap(n=>n.split(' ')));let n=0;
