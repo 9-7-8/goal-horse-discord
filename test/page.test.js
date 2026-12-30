@@ -2,7 +2,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {JSDOM,VirtualConsole} from 'jsdom';
 import {app,dayIn} from '../src/server/app.js';import {store} from '../src/server/store.js';
-import {puzzle,dailyIndex,BANK,LEVELS} from '../src/shared/puzzle.js';import {LOCI,NL,COAT,coatName,geno,isPlain,info,vetIssues,mulberry} from '../src/shared/engine.js';import {plan,foalFor} from './solver.js';
+import {puzzle,dailyIndex,BANK,LEVELS} from '../src/shared/puzzle.js';import {LOCI,NL,COAT,coatName,geno,isPlain,info,vetIssues,mulberry} from '../src/shared/engine.js';import {plan,foalFor,carries} from './solver.js';
 const root=path.resolve(import.meta.dirname,'..'),html=fs.readFileSync(root+'/dist/web/index.html','utf8'),code=fs.readFileSync(root+'/dist/web/app.js','utf8');
 const until=async(f,what)=>{for(let i=0;i<400;i++){const v=f();if(v)return v;await new Promise(r=>setTimeout(r,10));}throw Error('waited for '+what+' '+globalThis.dbg?.());};
 async function up(o={}){
@@ -28,35 +28,35 @@ function page(x,{seed=1,query=FRAME,deny=false}={}){
   globalThis.dbg=()=>JSON.stringify([w.document.getElementById('gateMsg').textContent,errs,cmds,asked]);x.wins.push(w);w.eval(code);return{w,D:w.document,errs,cmds,asked,ready:()=>until(()=>!w.document.getElementById('game').hidden,'the game to open')};
 }
 const press=(D,s)=>{const b=typeof s==='string'?D.querySelector(s):s;assert.ok(b,'no '+s);assert.ok(!b.disabled,'disabled '+s);b.click();};
-// Follows the computer's plan through the page's own buttons. need: the gamete the next cross up takes from this foal.
+// Follows the computer's plan (test/solver.js) through the page's own buttons. Each foal in the plan is bred once.
 function play(D,P){
-  const memo=new Map(),goal=()=>D.querySelector('.win .big'),top=plan(P),sp=top.space,G=new Map(P.pool.map((h,i)=>[i,h.g])); // genotypes by herd id
+  const goal=()=>D.querySelector('.win .big'),top=plan(P),G=new Map(P.pool.map((h,i)=>[i,h.g])); // genotypes by herd id
   const last=()=>Math.max(...[...D.querySelectorAll('#herd [data-see]')].map(b=>+b.dataset.see));
-  const make=(node,sex,end,need)=>{
-    if(node.pool!=null)return node.pool;const m=memo.get(node)||{},k=sex+need;if(m[k]!=null)return m[k];
-    const f=make(node.f,'F',false,node.x),s=make(node.m,'M',false,node.y);if(goal())return 0;
+  const make=node=>{
+    if(node.pool!=null)return node.pool;
+    const f=make(node.f),s=make(node.m),sex=node.sex,end=node===top;if(goal())return 0;
     for(const i of[f,s]){const b=D.querySelector(`#herd [data-pick="${i}"]`);if(b.getAttribute('aria-pressed')!=='true')press(D,b);}
-    press(D,'#bSee');const want=foalFor(sp,node,G.get(f),G.get(s),sex),name=coatName(want);
+    press(D,'#bSee');const want=foalFor(top,node,G.get(f),G.get(s),sex),name=coatName(want);
     for(let t=0;t<900;t++){
       if(t&&!D.getElementById('dlg').open)press(D,'#bSee'); // adding a foal closes the window
       const before=last(),w=[...D.querySelectorAll('[data-win]')].find(b=>b.dataset.win===name); // the goal: one tap, sex and code picked for you
       const b=[...D.querySelectorAll('[data-foal]')].find(b=>b.dataset.foal===name&&b.dataset.sex===sex);
       if(w)press(D,w);else if(b)press(D,b);else{press(D,[...D.querySelectorAll('[data-coat]')].find(b=>b.dataset.coat===name));for(let l=0;l<NL;l++){const g=D.querySelector(`[data-gene="${l}"][data-count="${want[l].join()}"]`);if(g)press(D,g);}press(D,`[data-add=${sex}]`);}
       if(goal())return 0;const id=last();if(end||id===before)continue; // a lost foal adds no card
-      const g=P.random?passes(D,id,want,sp,need):want;
-      if(g){press(D,'#bClose');m[k]=id;G.set(id,g);memo.set(node,m);return id;}
+      const g=P.random?passes(D,id,want,top,node):want;
+      if(g){press(D,'#bClose');G.set(id,g);return id;}
     }throw Error('stuck');};
-  make(top,'F',true);
+  make(top);
 }
-// With random codes: the foal's pairs at the searched loci, read off its card, if it can pass the gamete the plan needs
-// next (any pair holding those copies will do, carriers too: a clear foal can always come of a carrier); else null.
+// With random codes: the foal's pairs at the loci the plan watches, read off its card, if it carries the copies its node
+// must pass on (carriers too: a clear foal can always come of a carrier); else null.
 // Codes must show, so random codes aren't played with hidden genetics here.
-const passes=(D,id,want,sp,need)=>{
-  const text=new Set([...D.querySelectorAll(`#herd [data-see="${id}"] .code span`)].map(s=>s.textContent)),g=want.slice();let at=need;
-  for(let k=0;k<sp.S.length;k++){const l=sp.S[k],al=sp.vals[k],d=at%al.length,a=al[d];at=Math.floor(at/al.length);
+const passes=(D,id,want,top,node)=>{
+  const text=new Set([...D.querySelectorAll(`#herd [data-see="${id}"] .code span`)].map(s=>s.textContent)),g=want.slice();
+  for(const l of top.check.K){const al=LOCI[l].al.map((_,i)=>i).concat(LOCI[l].x?[-1]:[]);
     const ps=[];for(const x of al)for(const y of al)if(x>=0&&(y<0||x<=y))ps.push([x,y]);
-    const p=ps.find(p=>text.has(geno(l,p)))||(LOCI[l].always?null:ps.find(p=>isPlain(l,p)));if(!p||!p.includes(a))return null;g[l]=p;}
-  return g;};
+    const p=ps.find(p=>text.has(geno(l,p)))||(LOCI[l].always?null:ps.find(p=>isPlain(l,p)));if(!p)return null;g[l]=p;}
+  return carries(top,node,g)?g:null;};
 
 test('settings come first, and a modifier that needs another stays locked until it is on',async()=>{
   const x=await up();try{
@@ -97,16 +97,16 @@ test('breeding shows counts on the add buttons, colours only genes the goal has,
     assert.equal(D.querySelector('#level [aria-pressed=true]').dataset.v,lvl);assert.ok([...D.querySelectorAll('#herd .card')].some(c=>/Foal of/.test(c.textContent)),'back in the same game');
   }finally{x.down();}});
 test('the foal list puts the goal first, then most green genes, then most green and yellow, then most yellow',async()=>{
-  const x=await up();try{
-    const p=page(x,{seed:9}),{D}=p;await p.ready();press(D,'#level [data-v=medium]');press(D,'#bStart');
+  // medium first; the next levels too while fewer than 20 foals have been seen (it hangs on the day's puzzle)
+  const x=await up();let checked=0;try{for(const lv of['medium','hard','expert']){if(checked>20)break;
+    const p=page(x,{seed:9}),{D}=p;await p.ready();press(D,`#level [data-v=${lv}]`);press(D,'#bStart');
     const picks=[...D.querySelectorAll('#herd .pick')],sexOf=b=>/stallion/.test(b.closest('.card').textContent)?'M':'F';
-    let checked=0;
     for(const f of picks.filter(b=>sexOf(b)==='F'))for(const m of picks.filter(b=>sexOf(b)==='M')){
       if(f.getAttribute('aria-pressed')!=='true')f.click();if(m.getAttribute('aria-pressed')!=='true')m.click();press(D,'#bSee');
       const cards=[...D.querySelectorAll('#dlgIn .card')].filter(c=>!c.classList.contains('hit')).map(c=>({g:c.querySelectorAll('.code .need').length,y:c.querySelectorAll('.code .half').length}));
       for(let i=1;i<cards.length;i++){const a=cards[i-1],b=cards[i];
         assert.ok(a.g>b.g||(a.g===b.g&&(a.g+a.y>b.g+b.y||(a.g+a.y===b.g+b.y&&a.y>=b.y))),`order at ${i}: ${JSON.stringify(cards)}`);}
-      checked+=cards.length;D.getElementById('dlg').close();}
+      checked+=cards.length;D.getElementById('dlg').close();}}
     assert.ok(checked>20,'checked '+checked+' foals');
   }finally{x.down();}});
 
@@ -114,7 +114,7 @@ test('the level picker shows each level\'s gene count, beginner first and picked
   const x=await up();try{
     const p=page(x),{D}=p;await p.ready();
     assert.deepEqual([...D.querySelectorAll('#level button')].map(b=>[b.dataset.v,b.textContent]),Object.entries(LEVELS).map(([k,[n,g]])=>[k,n+'+'+g+' genes']));
-    assert.deepEqual([...D.querySelectorAll('#level button')].slice(0,3).map(b=>b.textContent),['Beginner+0 genes','Easy+2 genes','Medium+4 genes']);
+    assert.deepEqual([...D.querySelectorAll('#level button')].map(b=>b.textContent),['Beginner+0 genes','Easy+2 genes','Medium+4 genes','Hard+6 genes','Expert+8 genes']);
     assert.equal(D.querySelector('#level [aria-pressed=true]').dataset.v,'beginner');
     const{day}=dayIn('America/Los_Angeles');
     for(const level of Object.keys(LEVELS)){press(D,`#level [data-v=${level}]`);const P=puzzle(level,dailyIndex(level,day),'');

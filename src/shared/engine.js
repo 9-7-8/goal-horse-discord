@@ -74,7 +74,7 @@ const DEPENDS=LOCI.map(L=>LOCI.map((_,d)=>d).filter(d=>LOCI[d].G.raw.interaction
 const UNITS=(()=>{const up=LOCI.slice(0,COAT).map((_,l)=>l),find=l=>up[l]===l?l:(up[l]=find(up[l]));
   for(let l=0;l<COAT;l++)for(const d of LOCI[l].G.raw.interactions?.depends_on||[])if(ID[d]<COAT)up[find(l)]=find(ID[d]);
   const m=new Map();for(let l=0;l<COAT;l++){const r=find(l);if(!m.has(r))m.set(r,[]);m.get(r).push(l);}return[...m.values()];})();
-// A unit's pairs sorted into name classes: each class is a list of [the unit's pairs, chance].
+// A unit's pairs sorted into name classes: each class is a list of [the unit's pairs, chance], with sig, what it shows.
 function classes(unit,opts){
   const out=new Map(),ps=[],rec=(k,p)=>{
     if(k===unit.length){const ctx={};unit.forEach((l,i)=>ctx[LOCI[l].id]=[tok(LOCI[l],ps[i][0]),tok(LOCI[l],ps[i][1])]);
@@ -84,7 +84,7 @@ function classes(unit,opts){
         return(matters(l,o.phenotype)?o.phenotype.id:'_')+'/'+(c&&PRESENT.has(LOCI[l].id+'.'+c.id)?c.id:'_');}).join(' ');
       if(!out.has(sig))out.set(sig,[]);out.get(sig).push([ps.slice(),p]);return;}
     for(const[q,pq]of opts[k]){ps[k]=q;rec(k+1,p*pq);}};
-  rec(0,1);return[...out.values()];
+  rec(0,1);return[...out].map(([sig,c])=>Object.assign(c,{sig}));
 }
 // Every foal a pair can have, grouped by coat, for each sex. Pairs that are lost are left out and reported by name.
 // A coat is a list of cells, one name class per unit, so a cell's chance is the product of its classes' chances.
@@ -132,4 +132,4 @@ function plainFoal(o,name,sex,healthy){
 }
 
 export {LOCI,NL,COAT,ID,DB,geno,encode,decode,toOEG,plainPair,plainHorse,isPlain,info,coatName,seenName,shows,lostTo,vetIssues,matches,mulberry,
-  foalPairs,canCome,possible,drawFoal,foalSets,plainFoal,UNITS,RELEVANT,DEPENDS};
+  foalPairs,canCome,possible,drawFoal,foalSets,plainFoal,classes,UNITS,RELEVANT,DEPENDS};

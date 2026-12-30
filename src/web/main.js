@@ -217,7 +217,7 @@ function rules(){open('Rules',`<ul>
 <li><b>Pairing:</b> pick a mare and a stallion to see every foal they could have, then pick the ones you want. There is no limit, and looking is free.</li>
 <li><b>Exact code:</b> ${P.random?'random codes is on, so you choose a foal\'s coat and sex, and its exact code falls by chance.':'choose a foal\'s coat, then its exact genetic code and sex. Nothing is left to chance.'}</li>
 <li><b>Generations:</b> a foal is one generation past its later-generation parent, and the starting herd is 0. Foals can breed at once, and you can go back to older horses.</li>
-<li><b>Levels:</b> the number of genes on the goal besides extension and agouti: none on beginner, 2 on easy, 4 on medium. Each puzzle's par is what its genes take.</li>
+<li><b>Levels:</b> the number of genes on the goal besides extension and agouti: none on beginner, 2 on easy, 4 on medium, 6 on hard, 8 on expert. Any gene counts, even one that doesn't change the coat's name. Each puzzle's par is what its genes take.</li>
 <li><b>Points:</b> 100 for each generation of par. You lose 50 for each generation over par and 25 for each inbred foal you use (one whose parents share an ancestor, or where one parent descends from the other) that you bred from, or that is the goal. Inbred foals you never breed from cost nothing, and how many foals you breed doesn't matter.</li>
 <li><b>No inbreeding, +50 for each generation of par:</b> when no horse comes up twice in the goal's family tree. Every puzzle has enough starting horses for it: 2 for a par of 1, 4 for 2, 8 for 3, 16 for 4.</li>
 ${MODS.map(([k,n,x,t])=>`<li><b>${n}, ×${x}:</b> ${t}</li>`).join('\n')}

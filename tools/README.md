@@ -25,14 +25,14 @@ node tools/make-puzzles.js --dry --count 3     # a quick try: 3 puzzles per leve
 node tools/make-puzzles.js --level hard --minutes 5   # try one level alone (never written), stop after 5 minutes
 ```
 
-While it works it prints progress every 15 s (puzzles kept, tries, candidates checked and their time). A candidate
-herd whose search space is over 1024 gametes is skipped before any search, one that takes more than 6 s to check
-is dropped, a slot that finds no puzzle in 30 s gives up one recipe ingredient (then moves to another depth), and a
+Levels are made side by side, one process each (`--jobs`, default 5). While it works it prints progress every 15 s (puzzles kept, tries, candidates checked and their time). A candidate
+herd whose goal has more than 200,000 mixes of name classes to try is skipped ("too mixed"), one that takes more than
+6 s to check is dropped, a slot that finds no puzzle in 30 s gives up one recipe ingredient (then moves to another depth), and a
 level that runs past 10 minutes (`--minutes`) stops the run without writing, so a run can't hang.
 
 **Levels are genes.** A level is the number of genes on the goal: coat loci other than extension and agouti whose
-pair isn't the plain one, each of which must show (with it made plain, the goal's name changes). Extension and agouti
-can be any pair. Beginner 0 (a plain base colour), easy 2, medium 4; hard 6 and expert 8 are only tried with `--level`.
+pair isn't the plain one, whether or not it changes the goal's name (a gene hidden under grey still counts). Extension
+and agouti can be any pair. Beginner 0 (a plain base colour), easy 2, medium 4, hard 6, expert 8.
 Par isn't set by the level: each slot is dealt a tree depth from the level's `depth` shares, and the puzzle is kept only
 if its goal needs exactly that many generations, so each puzzle's par is what its genes take. The goal foal at the root
 is picked from what its parents can really have: exactly N of the loci where they offer a variant, plain elsewhere.
@@ -41,10 +41,10 @@ Every puzzle has 2^par founders (half mares) and is built forward from an
 outbred family tree, so it can be won at par with each founder used once. The checker confirms, for both
 the normal herd (`p`) and the More disease herd (`s`, healthy goal):
 
-- the goal's gene count is its level's, and each gene shows; the par is one of the level's depths;
+- the goal's gene count is its level's; the par is one of the level's depths;
 - herd size and half mares, half stallions;
 - an outbred plan at par exists (exact search over every way to place the founders on the tree);
-- the goal can't be bred in fewer generations even with inbreeding (exact search, and `test/solver.js` agrees);
+- the goal can't be bred in fewer generations even with inbreeding (exact search);
 - `f` / `fs` equal the foals `solve()` uses, and are at most 2^par - 1;
 - the decoys (`x`, and `xs` for the More disease herd; the Decoys modifier): a quarter of the herd more, rounded up,
   mixed sexes, no KIT white, only alleles the herd already has; with them in, the goal still takes exactly par (no
@@ -60,29 +60,37 @@ grey or cream as one of its genes. A breed-out herd carries N + 2 genes on every
 of them than the goal. The bank is made fresh every run (the old "keep the first bank's easy puzzles" step is gone:
 those puzzles weren't made by the gene rule). After writing a new bank, rebuild (`npm run build`) so the page bundles it.
 
-## Hard and expert (not in the bank yet)
+## The checker (test/solver.js)
 
-`--level hard` (6 genes, depth 3 or 4) and `--level expert` (8 genes) try them; `TRY` in the tool has their settings.
+The engine has no linked loci (only brindle is x-linked, which ties it to sex), and no lethal pair is a mixed one, so a
+horse bred from a set of founders can pass on, at each locus, any allele one of those founders has, independently of
+the other loci. The checker works on that: each horse is a profile, a bit mask per locus of the goal-relevant alleles
+it can pass on (a colt's brindle only from his dam); a cross ORs its parents' masks; a profile another beats (passes
+everything it can for no more foals) is dropped. `minGen` grows the profiles a generation at a time and asks at the top
+whether some dam and sire can split one of the goal's genotypes between them; `outbred` does the same over founder
+subsets on a full tree; `plan` and `solve` build the plan and its foals from the same profiles.
 
-Measured on 2026-12-29, one 5-minute try each (`--level hard --minutes 5`, before decoys were added):
-- hard: 16 puzzles (3.2 a minute; 90 would take about 28 minutes), par 3 for 9, par 4 for 7; 794 herds were over
-  the 1024-gamete limit and skipped, 9 candidates ran out of their 6 s;
-- expert: 5 puzzles (1.0 a minute; 90 would take about 90 minutes), par 3 for 3, par 4 for 2; 643 herds too big, and
-  288 s of the 300 went on drawing herds whose root foal couldn't carry exactly 8 showing genes.
-What a faster checker could use: the engine has no linked loci (only brindle is x-linked, which ties it to sex), so
-what a family tree can pass on is per locus. A horse bred from a set of founders can carry, at each locus, any allele
-one of those founders has, independently of the other loci; so "can a foal of generation k have these pairs" is, for
-each locus, whether one copy can come from the dam's founders and the other from the sire's, and a split of the founders
-that works at every locus at once (plus lethal pairs and the sexes). That is bitmask work over founder subsets instead of
-listing every gamete, and its cost grows with the loci, not with the product of their alleles. The name check (which
-genotypes give the goal's name) still has to be enumerated, but only over the goal's own units. `plan()`/`solve()` (the
-par-foal count and the test player) would need the same treatment, or they stay the limit.
+Which genotypes count as the goal: the engine names a coat from one name class per unit of loci (agouti and flaxen hang
+on extension, leopard on patn1 and patn2), so every mix of classes is tried and those giving the goal's name (healthy,
+for the More disease herd) are listed. That keeps the cases where different genes give one name (splash white from
+MITF or from PAX3). Units every class of which goes with every mix are left out. The lists are kept per goal and herd
+alleles, so decoy draws and recipe checks don't redo them. The maker first takes a quick look (only the values one
+change from the goal keeps the name with), then checks a herd that passes in full.
 
-The old hard level (par 4, 16 founders), and what was slow, measured on 2026-12-29 (one core):
-- with 7 genes in play beside extension and agouti, a 16-founder herd's search space is often thousands of gametes, and
-  every check is quadratic in it: about 50 to 330 ms per candidate just to rule it out (most fail the exact-par test);
-- the dominant-white recipe (half of hard's slots) almost never passes "its genes are needed": 0 puzzles in 90 s of
-  white-only slots, so each such slot waited out the relaxing of its ingredients; grey, chestnut, cream and breed-out
-  slots made about one puzzle per 10 s each, and plain slots about 28 in 100 s;
-- the first full run (no time limits) made no hard puzzle in 2 h 25 min; with the limits above, 2 puzzles in 150 s.
-Ideas: give the white founder a gene nobody else has, lower the white share, fewer genes in play, or a faster minGen.
+The first checker, which listed every gamete, is kept as `test/solver-old.js`; `test/checker.test.js` checks the two
+agree (fewest generations, an outbred plan at par, and whether a plan exists at each number of generations up to par)
+on every beginner, easy and medium herd (p, s, and p with decoys: 810), on hard and expert herds of at most 1024 gametes
+for 60 s (about 80 and 10 of them: the old checker is too slow for the rest), and on 400 random herds of 2 to 8 founders.
+
+## Hard and expert
+
+Hard (6 genes, par 3 or 4) and expert (8 genes, par 3 or 4) are in the bank since 2026-12-29. Before the checker above
+(gametes listed one by one) they made 3.2 and 1.0 puzzles a minute; most of the time went on herds too big to search.
+The old notes on why hard was slow (dominant-white slots that rarely pass "its genes are needed", thousands of
+gametes per 16-founder herd) are in the git history of this file.
+
+Timing (2026-12-29, an 8-core desktop, `--jobs 5`): the whole bank in 366 s (beginner 11 s, easy 7 s, medium 141 s,
+hard 223 s, expert 301 s, each then checking its own puzzles: expert 57 s), and `--check` in 59 s. The levels run side
+by side, so a full run takes about as long as expert alone; with `--jobs 1` it is about the sum (some 12 minutes). Where expert's time goes: drawing herds
+whose root foal can carry exactly 8 genes (about a third), the name classes of each goal (all mixes of the units' name
+classes, up to tens of thousands per goal), then the searches.

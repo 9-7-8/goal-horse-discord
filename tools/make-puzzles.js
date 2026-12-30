@@ -4,89 +4,53 @@
 //   node tools/make-puzzles.js --check     check the bank on disk; exits 1 if any puzzle fails
 //   node tools/make-puzzles.js --dry       make the bank and check it, but don't write it
 //   --count N                              make only N puzzles per level (with --dry, to try the maker quickly)
+//   --jobs N                               levels made (and checked) side by side, N at a time (default 5; 1 for one
+//                                          process). Each level has its own seed, so the bank is the same either way.
 //
 // Each puzzle is built forward from an outbred family tree: 2^par founders (half mares, half stallions) sit at the
 // leaves of a full binary tree of depth par, each used once, and a foal the pair can really have is bred at every
 // inner node. The root's coat is the goal. A puzzle is kept only if the goal cannot be bred in fewer generations,
 // even with inbreeding, for both the normal herd (p) and the "More disease" herd (s, goal must be healthy).
 //
-// Only the coat loci that matter are searched (test/solver.js, space): founders carry at most one copy of each health
-// gene, so at every cross a foal can be given none, and health genes never block a plan. Each puzzle puts a few coat
-// genes in play beside extension and agouti, so the search stays small however many genes the game knows.
+// The checks are test/solver.js (tools/README.md, "The checker"): founders carry at most one copy of each health gene,
+// so at every cross a foal can be given none, and health genes never block a plan.
 import fs from 'node:fs';
 import path from 'node:path';
-import {NL,COAT,LOCI,ID,coatName,lostTo,matches,mulberry,foalPairs,info,isPlain,plainHorse,vetIssues,shows} from '../src/shared/engine.js';
+import os from 'node:os';
+import {spawn} from 'node:child_process';
+import {NL,COAT,LOCI,ID,coatName,lostTo,matches,mulberry,foalPairs,info,isPlain,plainHorse,vetIssues,shows,encode} from '../src/shared/engine.js';
 import {dec,codeOf} from '../src/shared/puzzle.js';
-import {space,plan,solve,late} from '../test/solver.js';
+import {minGen as minGenOf,outbred as outbredOf,setup,plan,solve,late} from '../test/solver.js';
 
 const ROOT=path.resolve(import.meta.dirname,'..'),BANK_FILE=path.join(ROOT,'src/shared/bank.json');
 const argv=process.argv.slice(2),opt=k=>{const i=argv.indexOf(k);return i>=0?argv[i+1]:null;};
+const WORKER=opt('--worker'),OUT=opt('--out'),JOBS=Math.max(1,+(opt('--jobs')||5));
 const arg=argv.find(a=>a==='--check'||a==='--dry'),ONLY=+(opt('--count')||0),ONE=opt('--level'),LEVEL_MS=60_000*+(opt('--minutes')||10);
 // A level is the number of genes on the goal: coat loci other than extension and agouti whose pair isn't the plain one
 // (extension and agouti can be any pair). Par isn't set by the level: each puzzle's par is what its genes need, and its
-// tree depth is dealt from `depth` (share of the level's puzzles at each par). Hard and expert are only tried with
-// --level (tools/README.md, "Hard and expert"); they aren't in the bank yet.
-const LEVELS={beginner:{genes:0,count:90,depth:{1:.5,2:.5}},easy:{genes:2,count:90,depth:{1:.15,2:.55,3:.3}},medium:{genes:4,count:90,depth:{2:.3,3:.5,4:.2}}};
-const TRY={hard:{genes:6,count:90,depth:{3:.5,4:.5}},expert:{genes:8,count:90,depth:{3:.3,4:.7}}};
-if(ONE){if(!LEVELS[ONE]&&!TRY[ONE])throw Error('no level '+ONE);for(const k of Object.keys(LEVELS))if(k!==ONE)delete LEVELS[k];if(TRY[ONE])LEVELS[ONE]=TRY[ONE];}
+// tree depth is dealt from `depth` (share of the level's puzzles at each par).
+const LEVELS={beginner:{genes:0,count:90,depth:{1:.5,2:.5}},easy:{genes:2,count:90,depth:{1:.15,2:.55,3:.3}},medium:{genes:4,count:90,depth:{2:.3,3:.5,4:.2}},
+  hard:{genes:6,count:90,depth:{3:.5,4:.5}},expert:{genes:8,count:90,depth:{3:.3,4:.7}}};
+for(const one of[ONE,WORKER])if(one){if(!LEVELS[one])throw Error('no level '+one);for(const k of Object.keys(LEVELS))if(k!==one)delete LEVELS[k];}
 if(ONLY)for(const L of Object.values(LEVELS))L.count=Math.min(L.count,ONLY);
 const ORDER=['beginner','easy','medium','hard','expert'];
 const SEED=20261229;
 const al=(id,a)=>LOCI[ID[id]].al.indexOf(a),pairOf=(l,i,j)=>i<=j?[i,j]:[j,i];
 const copies=(p,i)=>(p[0]===i)+(p[1]===i);
-// The goal's genes (what sets its level): coat loci other than extension and agouti where its pair isn't plain.
-// Each must show: with that locus made plain, the goal's name changes (else the player wouldn't need it).
+// The goal's genes (what sets its level): coat loci other than extension and agouti where its pair isn't plain, whether
+// or not they change its name.
 const genes=g=>g.slice(0,COAT).map((p,l)=>l).filter(l=>!LOCI[l].always&&!isPlain(l,g[l]));
-const showsOn=(g,l)=>{const h=g.slice();h[l]=g[l][1]<0?[LOCI[l].p,-1]:[LOCI[l].p,LOCI[l].p];return coatName(h)!==coatName(g);};
 
-// ---- the search, over the space of test/solver.js ----
-// Making a puzzle, each candidate gets at most CAND_MS (UNTIL is its deadline; the bank check has none). The searches
-// are quadratic in the gametes, so a herd with more than MAX_GAMETES is skipped before any search.
-const CAND_MS=6_000,MAX_GAMETES=1024,SLOT_MS=30_000;let UNTIL=0;
+// ---- the checks, by test/solver.js ----
+// Making a puzzle, each candidate gets at most CAND_MS (UNTIL is its deadline; the bank check has none). A herd whose goal
+// test/solver.js can't check whole (more than 50,000 mixes of the goal's pairs) is skipped.
+const CAND_MS=6_000,SLOT_MS=30_000;let UNTIL=0;
 const toP=(b,sick,par=b.r)=>({goal:dec(b.g).g,pool:(sick?b.s:b.p).map(s=>dec(s)),par,healthy:sick,random:false,until:UNTIL});
 const planAt=(P,par)=>{try{return plan({...P,par,until:UNTIL});}catch(e){if(e.late)throw e;return null;}};
-// Fewest generations to the goal with inbreeding allowed (exact, over every genotype a player can breed).
-function minGen(pool,goal,healthy,max){
-  if(pool.some(h=>matches(h.g,goal,healthy)))return 0;
-  const sp=space(pool,goal,healthy),F=new Uint8Array(sp.total),M=new Uint8Array(sp.total);
-  for(const h of pool)for(const x of sp.own(h))(h.sex==='F'?F:M)[x]=1;
-  const list=u=>{const a=[];for(let i=0;i<u.length;i++)if(u[i])a.push(i);return a;};
-  for(let k=1;k<=max;k++){
-    const fl=list(F),ml=list(M),seen=new Set();late(UNTIL);
-    for(const x of fl)for(const y of ml)if(sp.ok(x,y))return k;
-    for(const x of fl){late(UNTIL);for(const y of ml){const c=sp.child(x,y);if(c<0||seen.has(c))continue;seen.add(c);const m=sp.colt(y);
-      for(const z of sp.gametes(x,y)){if(sp.X<0||!m)F[z]=1;if(sp.X<0||m)M[z]=1;}}}
-  }
-  return Infinity;
-}
-// Is there an outbred plan: founders on the leaves of a full tree of depth par, each used once?
-// R(T) = every gamete the root foal of some outbred tree over founder set T can pass on, as a filly (F) and as a colt (M).
-// Without brindle in play its sex is free, so F and M are the same.
-function outbred(pool,goal,healthy,par){
-  const n=pool.length;if(n!==1<<par)return false;
-  const sp=space(pool,goal,healthy),G=pool.map(h=>sp.own(h)),fem=pool.map(h=>h.sex==='F'),memo=new Map();
-  const bits=T=>{const a=[];for(let i=0;i<n;i++)if(T>>i&1)a.push(i);return a;};
-  function* splits(T){ // the ways to split T into two halves with half the mares each (the half with T's lowest founder first)
-    const m=bits(T).filter(i=>fem[i]),s=bits(T).filter(i=>!fem[i]),h=m.length/2;
-    const pick=(a,k)=>{const r=[];const go=(i,acc)=>{if(acc.length===k){r.push(acc.reduce((t,j)=>t|1<<j,0));return;}for(let j=i;j<a.length;j++)go(j+1,[...acc,a[j]]);};go(0,[]);return r;};
-    const low=T&-T;
-    for(const a of pick(m,h))for(const b of pick(s,h)){const A=a|b;if(A&low)yield[A,T&~A];}
-  }
-  // the crosses of a dam side and a sire side, both ways round when brindle can make the sexes differ
-  const ways=(A,B)=>sp.X<0?[[A,B]]:[[A,B],[B,A]];
-  function R(T){
-    if(memo.has(T))return memo.get(T);late(UNTIL);
-    const F=new Set(),M=new Set(),seen=new Set(),b=bits(T),add=(xs,ys)=>{for(const x of xs)for(const y of ys){const c=sp.child(x,y);if(c<0||seen.has(c+'|'+sp.colt(y)))continue;seen.add(c+'|'+sp.colt(y));
-      const m=sp.colt(y);for(const z of sp.gametes(x,y)){if(sp.X<0||!m)F.add(z);if(sp.X<0||m)M.add(z);}}};
-    if(b.length===2){const[i,j]=fem[b[0]]?b:[b[1],b[0]];add(G[i],G[j]);}
-    else for(const[A,B]of splits(T))for(const[d,s]of ways(A,B)){late(UNTIL);add(R(d).F,R(s).M);}
-    const r={F:[...F],M:[...M]};memo.set(T,r);return r;
-  }
-  const all=(1<<n)-1;
-  if(n===2){const[i,j]=fem[0]?[0,1]:[1,0];return G[i].some(x=>G[j].some(y=>sp.ok(x,y)));}
-  for(const[A,B]of splits(all))for(const[d,s]of ways(A,B)){const a=R(d).F,c=R(s).M;for(const x of a){late(UNTIL);for(const y of c)if(sp.ok(x,y))return true;}}
-  return false;
-}
+// fewest generations to the goal with inbreeding allowed (up to max), and whether an outbred plan at par exists;
+// goal is the goal's genotype
+const minGen=(pool,goal,healthy,max,quick=false)=>minGenOf(pool,goal,healthy,max,UNTIL,quick);
+const outbred=(pool,goal,healthy,par)=>outbredOf(pool,goal,healthy,par,UNTIL);
 
 // Everything a bank puzzle must be. Returns a list of what is wrong (empty when it is fine).
 function problems(b,level){
@@ -94,8 +58,7 @@ function problems(b,level){
   if(!Number.isInteger(par)||!(par in LEVELS[level].depth)){bad.push('par '+par+' for this level');return bad;}
   const n=1<<par;
   if(!code(b.g))bad.push('bad goal code');
-  else{const G=genes(code(b.g).g);if(G.length!==LEVELS[level].genes)bad.push(G.length+' genes on the goal, not '+LEVELS[level].genes);
-    for(const l of G)if(!showsOn(code(b.g).g,l))bad.push(LOCI[l].id+' on the goal does not change its name');}
+  else{const G=genes(code(b.g).g);if(G.length!==LEVELS[level].genes)bad.push(G.length+' genes on the goal, not '+LEVELS[level].genes);}
   for(const[k,sick]of[['p',false],['s',true]]){
     const herd=b[k];
     if(!Array.isArray(herd)||herd.length!==n){bad.push(k+': '+(herd?.length)+' founders, not '+n);continue;}
@@ -104,9 +67,10 @@ function problems(b,level){
     if(bad.length)continue;
     const P=toP(b,sick),goal=coatName(P.goal);
     if(/^white$/.test(goal)||lostTo(P.goal))bad.push('silly goal '+goal);
-    const mg=minGen(P.pool,goal,sick,par);
+    if(setup(P.pool,P.goal,sick).unchecked)bad.push(k+': too many mixes of the goal\'s pairs to check');
+    const mg=minGen(P.pool,P.goal,sick,par);
     if(mg!==par)bad.push(k+': goal reachable in '+mg+' generations, par '+par);
-    if(!outbred(P.pool,goal,sick,par))bad.push(k+': no outbred plan at par');
+    if(!outbred(P.pool,P.goal,sick,par))bad.push(k+': no outbred plan at par');
     for(let q=1;q<par;q++)if(planAt(P,q))bad.push(k+': solver finds a plan in '+q);
     if(!planAt(P,par)){bad.push(k+': solver finds no plan at par');continue;}
     const want=sick?b.fs:b.f,got=solve(P).length;
@@ -191,7 +155,7 @@ function goalFoal(rnd,a,b,sex,keep,r,N){
       const v=q.filter(p=>!isPlain(l,p));
       g[l]=l===CR&&r.cream2?v.find(p=>copies(p,CRC)===2)||null:v.some(p=>p[0]===g[l][0]&&p[1]===g[l][1])?g[l]:v[Math.floor(rnd()*v.length)];
       if(!g[l])return null;}
-    if(genes(g).every(l=>showsOn(g,l)))return g;
+    return g;
   }
   return null;
 }
@@ -236,6 +200,10 @@ function makeOne(rnd,level,r){
   if(r.white)for(const h of pick(r.depth>=4&&rnd()<.3?2:1))h.g[W]=pairOf(W,DW,LOCI[W].p);
   return tree(rnd,level,r,herd,keep);
 }
+// How many of the genes a horse is loaded with show (remembered: the same founders come up again and again).
+const BUSY=new Map();
+const busy=g=>{const k=encode(g);let b=BUSY.get(k);if(b==null){if(BUSY.size>100000)BUSY.clear();const s=shows(g);
+  b=Object.keys(s).filter(k=>ID[k]<COAT&&!LOCI[ID[k]].always&&!isPlain(ID[k],g[ID[k]])&&s[k][2]).length;BUSY.set(k,b);}return b;};
 // Breeds the outbred tree over a herd and checks its root (the goal) suits the recipe.
 function tree(rnd,level,r,herd,keep){
   const n=herd.length,par=r.depth;
@@ -251,8 +219,7 @@ function tree(rnd,level,r,herd,keep){
   const goalG=foals[0],goal=coatName(goalG);
   if(/white/.test(goal)||lostTo(goalG)||vetIssues(goalG).length||(!isPlain(GR,goalG[GR]))!==(r.grey==='goal'))return null;
   // breeding out: every founder shows more of the genes it is loaded with than the goal (which has its level's N)
-  const busy=g=>{const s=shows(g);return Object.keys(s).filter(k=>ID[k]<COAT&&!LOCI[ID[k]].always&&!isPlain(ID[k],g[ID[k]])&&s[k][2]).length;};
-  if(r.out&&herd.some(h=>busy(h.g)<=busy(goalG)))return null;
+  if(r.out){const b=busy(goalG);if(herd.some(h=>busy(h.g)<=b))return null;}
   if(r.chest&&!(copies(goalG[A],AA)===2&&copies(goalG[E],EE)<2))return null;
   if(r.cream2&&copies(goalG[CR],CRC)!==2)return null;
   const code=(h,k)=>h.sex+codeOf({sex:'',g:h.g.map((p,l)=>l<COAT?p:h[k][l]?[0,LOCI[l].p]:p)});
@@ -263,7 +230,7 @@ function features(b,par){
   const goal=dec(b.g).g,H=b.p.map(s=>dec(s)),name=coatName(goal),dw=h=>shows(h.g).kit?.[0]==='dominant-white';
   const whites=H.map((h,i)=>dw(h)?i:-1).filter(i=>i>=0);
   // a dominant white founder is "needed" if, with its colour genes taken away, no outbred plan is left
-  const needed=whites.some(i=>{const Q=H.map((h,j)=>j!==i?h:{sex:h.sex,g:h.g.map((p,l)=>l<COAT&&l!==W?plainHorse(h.sex==='M')[l]:p)});return !outbred(Q,name,false,par);});
+  const needed=whites.some(i=>{const Q=H.map((h,j)=>j!==i?h:{sex:h.sex,g:h.g.map((p,l)=>l<COAT&&l!==W?plainHorse(h.sex==='M')[l]:p)});return !outbred(Q,goal,false,par);});
   return{white:whites.length>0,whiteNeeded:needed,greyGoal:!isPlain(GR,goal[GR]),greyFounder:H.some(h=>!isPlain(GR,h.g[GR])),
     chest:copies(goal[A],AA)===2&&copies(goal[E],EE)<2&&H.some(h=>copies(h.g[E],EE)===2&&copies(h.g[A],AA)),cream2:copies(goal[CR],CRC)===2,
     dunCream:/dun|grullo/.test(name)&&/palomino|buckskin|smoky|cremello|perlino/.test(name)};
@@ -271,8 +238,9 @@ function features(b,par){
 // Cheap exact checks first; the solver and the outbred search only for the survivors.
 function finish(b,par){
   const pool=k=>b[k].map(s=>dec(s));
-  if(minGen(pool('p'),b.goal,false,par)!==par||minGen(pool('s'),b.goal,true,par)!==par)return null;
-  if(!outbred(pool('p'),b.goal,false,par)||!outbred(pool('s'),b.goal,true,par))return null;
+  const G=dec(b.g).g;
+  if(minGen(pool('p'),G,false,par)!==par||minGen(pool('s'),G,true,par)!==par)return null;
+  if(!outbred(pool('p'),G,false,par)||!outbred(pool('s'),G,true,par))return null;
   const Pp=toP(b,false),Ps=toP(b,true);
   for(let q=1;q<par;q++)if(planAt(Pp,q)||planAt(Ps,q))return null;
   if(!planAt(Pp,par)||!planAt(Ps,par))return null;
@@ -297,7 +265,7 @@ function decoyProblems(b,x,xs){
     if(D.some(h=>h.g[W].some(isW)))bad.push('decoy with dominant white');
     if(D.length>1&&new Set(D.map(h=>h.sex)).size<2)bad.push('decoys all one sex');
     const pool=[...herd.map(c=>dec(c)),...D];
-    const mg=minGen(pool,goal,sick,par);if(mg!==par){bad.push((sick?'xs':'x')+': with decoys the goal takes '+mg+', par '+par);break;}
+    const mg=minGen(pool,dec(b.g).g,sick,par);if(mg!==par){bad.push((sick?'xs':'x')+': with decoys the goal takes '+mg+', par '+par);break;}
     const Q={goal:dec(b.g).g,pool,par,healthy:sick,random:false,until:UNTIL};
     if(!planAt(Q,par)){bad.push((sick?'xs':'x')+': no plan at par with decoys');continue;}
     const got=solve(Q).length;if(got!==want)bad.push((sick?'xs':'x')+': with decoys the par foals are '+got+', not '+want);
@@ -365,11 +333,12 @@ function makeLevel(level){
         else{const k=D.findIndex(([d])=>d===r.depth);r.depth=D[(k+1)%D.length][0];}}
       tries++;tell();let t0=performance.now();const c=makeOne(rnd,level,r);time.make+=performance.now()-t0;
       if(!c||seen.has(c.p.join())||(names[c.goal]||0)>=CAP[level])continue;
-      if(['p','s'].some(k=>space(c[k].map(x=>dec(x)),c.goal,k==='s').total>MAX_GAMETES)){big++;continue;}
-      t0=performance.now();UNTIL=Date.now()+CAND_MS;let b=null;
+      t0=performance.now();UNTIL=Date.now()+CAND_MS;let b=null;time.n++;
       try{
-        // the cheapest check first: most candidates can be bred in fewer generations than par
-        const par=r.depth;if(minGen(c.p.map(x=>dec(x)),c.goal,false,par)===par&&!(r.white&&!features(c,par).whiteNeeded)){time.n++;b=finish(c,par);}
+        // a quick look first (most candidates can be bred in fewer generations than par), then the goal's mixes checked
+        const par=r.depth;if(minGen(c.p.map(x=>dec(x)),dec(c.g).g,false,par,true)===par){
+          if(['p','s'].some(k=>setup(c[k].map(x=>dec(x)),dec(c.g).g,k==='s').unchecked))big++;
+          else if(!(r.white&&!features(c,par).whiteNeeded))b=finish(c,par);}
       }catch(e){if(!e.late)throw e;timedOut++;}
       UNTIL=0;const dt=performance.now()-t0;time.finish+=dt;slow=Math.max(slow,dt);if(!b)continue;
       out[i]=b;seen.add(c.p.join());if(c.out&&shown.length<2)shown.push(level+' breed-out puzzle: goal '+c.goal+' from '+Object.entries(c.p.reduce((t,x)=>{const n=coatName(dec(x).g);t[n]=(t[n]||0)+1;return t;},{})).map(([n,k])=>k>1?k+' '+n:n).join(', '));names[c.goal]=(names[c.goal]||0)+1;break;
@@ -390,31 +359,44 @@ function format(bank){
   const nl='\r\n';
   return '{'+nl+Object.entries(bank).map(([l,a])=>JSON.stringify(l)+':['+nl+a.map(b=>JSON.stringify({g:b.g,p:b.p,s:b.s,x:b.x,xs:b.xs,r:b.r,f:b.f,fs:b.fs})).join(','+nl)+']').join(','+nl)+nl+'}'+nl;
 }
-function checkBank(bank,counts=true){
-  let bad=0,n=0;
-  for(const level of Object.keys(LEVELS)){
-    const a=bank[level]||[];if(counts&&a.length!==LEVELS[level].count){console.log(level+': '+a.length+' puzzles, want '+LEVELS[level].count);bad++;}
-    a.forEach((b,i)=>{n++;const t=Date.now(),p=problems(b,level);if(p.length){bad++;console.log(level+' '+i+': '+p.join('; '));}});
+// One level: made (unless only checking) and its puzzles checked; the report lines printed as they come.
+function runLevel(level,bank){
+  const lines=[],say=x=>{lines.push(x);console.log(x);};let list=bank?.[level]||[],stopped=false;
+  if(!bank){
+    const r=makeLevel(level);list=r.list;
+    say(level+': '+r.list.length+' puzzles from '+r.tries+' tries, '+Object.keys(r.names).length+' goal coats'+(r.relaxed?', '+r.relaxed+' recipes relaxed':'')+(r.big?', '+r.big+' goals too mixed to check':'')+(r.timedOut?', '+r.timedOut+' out of time':'')+' in '+(r.ms/1000).toFixed(1)+' s'
+      +' (drawing '+(r.time.make/1000).toFixed(1)+' s, checking '+r.time.n+' candidates '+(r.time.finish/1000).toFixed(1)+' s; '+(r.list.length/(r.ms/60000)).toFixed(1)+' a minute)');
+    if(r.list.length)say(featureReport(level,r.list));for(const x of r.shown)say(x);
+    if(r.stopped){say('STOPPED: '+level+' ran past '+LEVEL_MS/60000+' min with '+r.list.length+'/'+LEVELS[level].count+' puzzles; bank not written');stopped=true;}
   }
-  return{bad,n};
+  const t=Date.now(),bad=[];if(!stopped)list.forEach((b,i)=>{const p=problems(b,level);if(p.length){bad.push(level+' '+i+': '+p.join('; '));console.log(bad.at(-1));}});
+  return{list,lines,bad,stopped,checkMs:Date.now()-t};
 }
-
+// Every level, JOBS at a time, each in its own process (node tools/make-puzzles.js --worker <level> --out <file>).
+async function runAll(bank){
+  const levels=Object.keys(LEVELS),out={};
+  if(JOBS===1){for(const l of levels){out[l]=runLevel(l,bank);if(out[l].stopped)break;}return out;}
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'make-puzzles-')),pass=['--count','--minutes'].flatMap(k=>opt(k)?[k,opt(k)]:[]);
+  let next=0;const one=async()=>{for(;next<levels.length;){const l=levels[next++],file=path.join(dir,l+'.json');
+    const kid=spawn(process.execPath,[import.meta.filename,'--worker',l,'--out',file,...pass,...(bank?['--check']:[])],{stdio:['ignore','inherit','inherit']});
+    const code=await new Promise(ok=>kid.on('close',ok));if(code!==0)throw Error(l+': worker exited '+code);
+    out[l]=JSON.parse(fs.readFileSync(file,'utf8'));}};
+  await Promise.all([...Array(Math.min(JOBS,levels.length))].map(one));fs.rmSync(dir,{recursive:true,force:true});
+  return Object.fromEntries(levels.map(l=>[l,out[l]]));
+}
 const t0=Date.now();
+if(WORKER){fs.writeFileSync(OUT,JSON.stringify(runLevel(WORKER,arg==='--check'?JSON.parse(fs.readFileSync(BANK_FILE,'utf8')):null)));process.exit(0);}
 if(arg==='--check'){
-  const{bad,n}=checkBank(JSON.parse(fs.readFileSync(BANK_FILE,'utf8')));
+  const bank=JSON.parse(fs.readFileSync(BANK_FILE,'utf8')),res=await runAll(bank);let bad=0,n=0;
+  for(const l of Object.keys(LEVELS)){const a=bank[l]||[];if(a.length!==LEVELS[l].count){console.log(l+': '+a.length+' puzzles, want '+LEVELS[l].count);bad++;}n+=a.length;bad+=res[l].bad.length;}
   console.log((bad?'FAIL':'OK')+': '+n+' puzzles checked, '+bad+' problems, '+((Date.now()-t0)/1000).toFixed(1)+' s');
   process.exit(bad?1:0);
 }
-const bank={},report=[];
-for(const level of Object.keys(LEVELS)){
-  const r=makeLevel(level);bank[level]=r.list;
-  report.push(level+': '+r.list.length+' puzzles from '+r.tries+' tries, '+Object.keys(r.names).length+' goal coats'+(r.relaxed?', '+r.relaxed+' recipes relaxed':'')+(r.big?', '+r.big+' herds too big to search':'')+(r.timedOut?', '+r.timedOut+' out of time':'')+' in '+(r.ms/1000).toFixed(1)+' s'
-    +' (drawing '+(r.time.make/1000).toFixed(1)+' s, checking '+r.time.n+' candidates '+(r.time.finish/1000).toFixed(1)+' s; '+(r.list.length/(r.ms/60000)).toFixed(1)+' a minute)');
-  console.log(report.at(-1));if(r.list.length)console.log(featureReport(level,r.list));for(const x of r.shown)console.log(x);
-  if(r.stopped){console.log('STOPPED: '+level+' ran past '+LEVEL_MS/60000+' min with '+r.list.length+'/'+LEVELS[level].count+' puzzles; bank not written');process.exit(2);}
-}
-const t1=Date.now(),{bad,n}=checkBank(bank,!ONLY);
-console.log('bank check: '+((Date.now()-t1)/1000).toFixed(1)+' s');
+const res=await runAll(null),bank={};let bad=0,n=0;
+if(JOBS>1)for(const l in res)for(const x of res[l].lines)console.log(x); // again, in level order
+for(const l of Object.keys(LEVELS)){const r=res[l];if(!r)continue;if(r.stopped)process.exit(2);bank[l]=r.list;n+=r.list.length;bad+=r.bad.length;
+  if(!ONLY&&r.list.length!==LEVELS[l].count){console.log(l+': '+r.list.length+' puzzles, want '+LEVELS[l].count);bad++;}}
+console.log('bank check: '+Object.keys(res).map(l=>l+' '+(res[l].checkMs/1000).toFixed(1)+' s').join(', '));
 if(bad){console.log('FAIL: '+bad+' problems in '+n+' puzzles; bank not written');process.exit(1);}
 const dry=arg==='--dry'||ONE; // one level alone is always a try
 if(!dry)fs.writeFileSync(BANK_FILE,format(bank));

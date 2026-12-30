@@ -129,25 +129,25 @@ test('more disease and adult greys count only with hidden genetics; more disease
   for(const m of['d','rd'])assert.throws(()=>replay({level:'easy',index:0,mods:m,foals:[]}),/unknown modifiers/,m);
   assert.equal(times('w'),1);assert.equal(times('hw'),1.4);});
 test('no dominant white: no starting horse or goal in any puzzle carries it, and each stays winnable at par',()=>{
-  const KW=LOCI.findIndex(L=>L.al.some(a=>/^W\d/.test(a))),isW=a=>a>=0&&/^W\d/.test(LOCI[KW].al[a]);let swapped=0;
+  const KW=LOCI.findIndex(L=>L.al.some(a=>/^W\d/.test(a))),isW=a=>a>=0&&/^W\d/.test(LOCI[KW].al[a]);let swapped=0,white=0;
   for(const l in BANK)for(let i=0;i<BANK[l].length;i++){const P=puzzle(l,i,'hw');assert.ok(![P.goal,...P.pool.map(h=>h.g)].some(g=>g[KW].some(isW)),`${l} ${i}`);
-    assert.ok(!puzzle(l,i,'rhdw').pool.some(h=>h.g[KW].some(isW)));if(P.goal.join()!==puzzle(l,i,'h').goal.join())swapped++;
+    assert.ok(!puzzle(l,i,'rhdw').pool.some(h=>h.g[KW].some(isW)));const H=puzzle(l,i,'h'),w=H.pool.some(h=>h.g[KW].some(isW));white+=w;
+    if(P.goal.join()!==H.goal.join()){swapped++;assert.ok(w,`${l} ${i}: the goal changes with no dominant white in the herd`);}
     const g=replay({level:l,index:i,mods:'hw',foals:solve(P)});assert.equal(g.winner.gen,P.par);}
-  assert.ok(swapped>0&&swapped<40,'only the puzzles with dominant white give way: '+swapped);
+  assert.ok(swapped>0&&swapped<=white,'only the puzzles with dominant white give way: '+swapped+' of '+white);
   assert.notDeepEqual(puzzle('easy',0,'hd').pool.map(h=>h.g),puzzle('easy',0,'h').pool.map(h=>h.g),'the disease herd is used');});
 test('every puzzle in every mix can be won at par, and the server agrees',()=>{
   let n=0;for(const l in BANK)for(let i=0;i<BANK[l].length;i++)for(const m of['']){const P=puzzle(l,i,m),g=replay({level:l,index:i,mods:m,foals:solve(P)});assert.equal(g.winner.gen,P.par);assert.ok(g.points.eg===0);n++;}
   assert.equal(n,Object.values(BANK).reduce((a,b)=>a+b.length,0));});
 // A level is the number of genes on the goal: coat loci other than extension and agouti (any pair there) whose pair
-// isn't plain, each of them showing in the goal's name. Par is each puzzle's own, with 2^par starting horses.
-test('every goal has exactly its level\'s genes besides extension and agouti, each one showing, and every herd fits its own par',()=>{
+// isn't plain, whether or not it changes the goal's name. Par is each puzzle's own, with 2^par starting horses.
+test('every goal has exactly its level\'s genes besides extension and agouti, and every herd fits its own par',()=>{
   assert.deepEqual(Object.keys(BANK),Object.keys(LEVELS));
-  assert.deepEqual(Object.fromEntries(Object.entries(LEVELS).map(([k,v])=>[k,v[1]])),{beginner:0,easy:2,medium:4});
+  assert.deepEqual(Object.fromEntries(Object.entries(LEVELS).map(([k,v])=>[k,v[1]])),{beginner:0,easy:2,medium:4,hard:6,expert:8});
   const COATN=LOCI.filter(L=>L.coat).length,pars={};
   for(const l in BANK){assert.equal(BANK[l].length,90,l);for(let i=0;i<BANK[l].length;i++){
     const P=puzzle(l,i,''),g=P.goal,G=g.slice(0,COATN).map((_,k)=>k).filter(k=>!LOCI[k].always&&!isPlain(k,g[k]));
     assert.equal(G.length,LEVELS[l][1],l+' '+i+': '+G.map(k=>LOCI[k].id).join());
-    for(const k of G){const h=g.slice();h[k]=g[k][1]<0?[LOCI[k].p,-1]:[LOCI[k].p,LOCI[k].p];assert.notEqual(coatName(h),coatName(g),l+' '+i+': '+LOCI[k].id+' shows');}
     assert.ok(Number.isInteger(P.par)&&P.par>=1&&P.par<=4,l+' '+i+' par '+P.par);
     for(const m of['','hd']){const Q=puzzle(l,i,m);assert.equal(Q.pool.length,1<<P.par);assert.equal(Q.pool.filter(h=>h.sex==='F').length,1<<P.par-1);}
     pars[l+P.par]=1;}}

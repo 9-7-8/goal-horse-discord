@@ -17,15 +17,20 @@ function gene(raw){
   const ph=raw.alleles.find(a=>a.placeholder)?.id,inter=raw.interactions,memo=new Map();
   const pair=(a,b)=>raw.format>=3&&ph?[a===ph?null:a,b===ph?null:b]:[a,b];
   // The outcome of a pair, or null. With every locus the interactions depend on in context, the table decides it.
+  // (answers are remembered by pair, and by the context's pairs where an interaction looks at them; callers don't change them)
+  const done=new Map(),k2=p=>{const x=p[0]??'',y=p[1]??'';return x<y?x+'|'+y:y+'|'+x;};
   function outcome(a,b,context){
-    const p=pair(a,b),k=key(p),hit=rows.get(k);if(!hit)return null;
-    const[row,viable]=hit;let id=row.phenotype??null;
-    if(viable&&inter&&context&&inter.depends_on.every(l=>context[l])){
-      const m=k+'#'+inter.depends_on.map(l=>key(context[l])).join('#');
-      if(memo.has(m))id=memo.get(m);
-      else{for(const e of inter.table)if(same(e.alleles,row.alleles)&&Object.entries(e.with).every(([l,q])=>context[l]&&same(q,context[l]))){id=e.phenotype;break;}memo.set(m,id);}
-    }
-    return{alleles:row.alleles,phenotype:id?phen.get(id)||null:null,conditions:(row.conditions||[]).map(c=>cond.get(c)).filter(Boolean),viable};
+    const p=pair(a,b),k=k2(p),live=inter&&context&&inter.depends_on.every(l=>context[l]);
+    const dk=live?k+'#'+inter.depends_on.map(l=>k2(context[l])).join('#'):k;
+    if(done.has(dk))return done.get(dk);
+    const hit=rows.get(k);let r=null;
+    if(hit){const[row,viable]=hit;let id=row.phenotype??null;
+      if(viable&&live){
+        if(memo.has(dk))id=memo.get(dk);
+        else{for(const e of inter.table)if(same(e.alleles,row.alleles)&&Object.entries(e.with).every(([l,q])=>context[l]&&same(q,context[l]))){id=e.phenotype;break;}memo.set(dk,id);}
+      }
+      r={alleles:row.alleles,phenotype:id?phen.get(id)||null:null,conditions:(row.conditions||[]).map(c=>cond.get(c)).filter(Boolean),viable};}
+    done.set(dk,r);return r;
   }
   // Every pair a foal can get here, with its chance. On an x-linked locus the sire's null is his Y: those foals are colts.
   function cross(dam,sire){

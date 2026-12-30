@@ -59,8 +59,8 @@ This is a bigger job, because the 11 genes are counted on in several places. Wor
 2. **`src/shared/horse.js`:** draw it in `look()` / `horseSVG()`, or it will look like a horse without it.
 3. **`src/shared/bank.json`:** every puzzle's codes need one more digit, in the new gene's place.
    - Each puzzle has `g`, the goal; `p`, the starting herd; `s`, the starting herd for **More disease**; `x` and `xs`, the extra horses for **Decoys** (a quarter more, none needed: the maker proves par and the par foals stay the same); `r`, the par in generations; and `f` and `fs`, the par in foals.
-   - The 270 puzzles (90 each of beginner, easy and medium: 0, 2 and 4 genes on the goal besides extension and agouti, each puzzle with its own par) are made by `tools/make-puzzles.js`; see [tools/README.md](tools/README.md). To write your own, pick a herd and a goal, then get the par from `plan()` in `test/solver.js`.
-4. **`test/solver.js`:** it counts on 11 genes in bit masks: `N=2048` (2 to the 11th), `LET` (which genes are lethal) and the numbers in `accept()`. Widen these for 12 genes.
+   - The 450 puzzles (90 each of beginner, easy, medium, hard and expert: 0, 2, 4, 6 and 8 genes on the goal besides extension and agouti, each puzzle with its own par) are made by `tools/make-puzzles.js`; see [tools/README.md](tools/README.md). To write your own, pick a herd and a goal, then get the par from `plan()` in `test/solver.js`.
+4. **`test/solver.js`:** it takes the loci from the engine, but counts on two things the database has today: no linked loci but brindle (x-linked), and no lethal pair made of two different alleles (it stops with an error if one appears). A gene that breaks either needs a new checker.
 5. **Check it:** run `pnpm test`, which plays every puzzle to the end at its par, then build.
 
 The gene names and ids come from Open Equine Genetics. If you add a gene, its database entry says what it does and how it's inherited.

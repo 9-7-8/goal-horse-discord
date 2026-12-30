@@ -7,8 +7,8 @@ const BANK_ID=(()=>{let h=2166136261;for(const c of JSON.stringify(BANK)){h^=c.c
 import FOUNDERS from './founders.json' with {type:'json'};
 
 // Each level: its name and the number of genes on the goal (besides extension and agouti, which can be any pair).
-// Par isn't the level's: each puzzle has its own (r in the bank). Hard (6) and expert (8) aren't made yet (tools/README.md).
-const LEVELS={beginner:['Beginner',0],easy:['Easy',2],medium:['Medium',4]};
+// Par isn't the level's: each puzzle has its own (r in the bank).
+const LEVELS={beginner:['Beginner',0],easy:['Easy',2],medium:['Medium',4],hard:['Hard',6],expert:['Expert',8]};
 const MODS=[ // id, name, times, what it does
   ['r','Random codes',3,'you pick only a foal\'s coat and sex, and its exact code falls by chance.'],
   ['h','Hidden genetics',2,'the starting herd\'s and the goal\'s codes are hidden. With random codes on too, every code is hidden.'],
