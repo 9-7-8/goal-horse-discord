@@ -6,7 +6,8 @@ import {replay,cleanNames,dailyIndex,LEVELS,MODS,pl,cap} from '../shared/puzzle.
 import {signed,keyFrom} from './discord.js';
 import {treePNG} from './picture.js';
 
-const COMMAND={name:'goalhorse',type:1,description:'Open the horse breeding puzzle',integration_types:[0],contexts:[0]};
+// The game's slash command; OLD_COMMANDS are earlier names, taken down at start and still answered meanwhile.
+const COMMAND={name:'steedle',type:1,description:'Open Steedle, the horse breeding puzzle',integration_types:[0],contexts:[0]},OLD_COMMANDS=['goalhorse'];
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
 const WEEK=7*864e5;
 
@@ -40,7 +41,7 @@ function app(cfg,{discord,store,log=console.log,now=Date.now}){
     if(!signed(key,req.headers,raw))return send(res,401,{error:'bad signature'});
     const i=JSON.parse(raw);
     if(i.type===1)return send(res,200,{type:1});                                              // Discord checking that we're here
-    if((i.type===2&&i.data?.name===COMMAND.name)||(i.type===3&&i.data?.custom_id==='play'))return send(res,200,{type:12}); // open the game
+    if((i.type===2&&(i.data?.name===COMMAND.name||OLD_COMMANDS.includes(i.data?.name)))||(i.type===3&&i.data?.custom_id==='play'))return send(res,200,{type:12}); // open the game
     return send(res,200,{type:4,data:{content:'That one is not part of this game.',flags:64}});
   }
   // Each server's members, asked of Discord at most every 6 hours (every 5 minutes after a failure). A player's
@@ -129,4 +130,4 @@ function app(cfg,{discord,store,log=console.log,now=Date.now}){
   server.requestTimeout=30_000;
   return server;
 }
-export{app,COMMAND,dayIn};
+export{app,COMMAND,OLD_COMMANDS,dayIn};

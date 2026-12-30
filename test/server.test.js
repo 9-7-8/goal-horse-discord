@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {app,dayIn} from '../src/server/app.js';import {discord} from '../src/server/discord.js';import {store} from '../src/server/store.js';
-import {puzzle,replay,dailyIndex,BANK,MODS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName} from '../src/shared/engine.js';import {solve} from './solver.js';
+import {puzzle,replay,dailyIndex,BANK,MODS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName,NL} from '../src/shared/engine.js';import {solve} from './solver.js';
 const {publicKey,privateKey}=generateKeyPairSync('ed25519'),pub=publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('hex');
 const root=path.resolve(import.meta.dirname,'..');
 async function up(){
@@ -27,7 +27,7 @@ const ask=(x,o,k=privateKey)=>{const raw=JSON.stringify(o),ts='1';return fetch(x
 test('slash command: signed calls open the game, others are refused',async()=>{
   const x=await up();try{
     assert.deepEqual(await(await ask(x,{type:1})).json(),{type:1});
-    assert.deepEqual(await(await ask(x,{type:2,data:{name:'goalhorse'}})).json(),{type:12});
+    assert.deepEqual(await(await ask(x,{type:2,data:{name:'steedle'}})).json(),{type:12});
     assert.deepEqual(await(await ask(x,{type:3,data:{custom_id:'play'}})).json(),{type:12});
     assert.equal((await ask(x,{type:1},generateKeyPairSync('ed25519').privateKey)).status,401);
     assert.equal((await fetch(x.base+'/interactions',{method:'POST',body:'{"type":1}'})).status,401);
@@ -78,14 +78,14 @@ test('finishing: the bot posts to the channel Discord names, once per better sco
     const e=await send({force:true,day:null});assert.equal(e.j.posted,true);assert.equal(posts().at(-1).body.get('files[0]').name,'family-tree.png');
     assert.equal((await send({day:day-9,force:true})).j.posted,true);assert.match(JSON.parse(posts().at(-1).body.get('payload_json')).content,/Endless/);
     // games that could not have happened
-    const bad=foals.map(f=>[...f]);bad[0][3]='22222222222';
-    for(const o of[{foals:bad},{foals:foals.slice(0,-1)},{foals:[...foals,foals.at(-1)]},{foals:[]},{index:9999},{mods:'dr'},{level:'constructor'},{foals:[[99,1,'F','00000000000']]}])assert.throws(()=>replay({level:'medium',index,mods:'',foals,...o}),e=>e.bad,JSON.stringify(o).slice(0,60));
+    const bad=foals.map(f=>[...f]);bad[0][3]='zz'.repeat(NL);
+    for(const o of[{foals:bad},{foals:foals.slice(0,-1)},{foals:[...foals,foals.at(-1)]},{foals:[]},{index:9999},{mods:'dr'},{level:'constructor'},{foals:[[99,1,'F','00'.repeat(NL)]]}])assert.throws(()=>replay({level:'medium',index,mods:'',foals,...o}),e=>e.bad,JSON.stringify(o).slice(0,60));
     await new Promise(r=>setTimeout(r,0));x.world.users=['111'];
   }finally{x.down();}});
 test('friends play the same daily in their own time and see each other\'s scores',async()=>{
   const x=await up();try{
     const me=await login(x),{day}=dayIn('America/Los_Angeles'),index=dailyIndex('easy',day),body=m=>({instanceId:'live',level:'easy',index,mods:m,day,foals:solve(puzzle('easy',index,m),mulberry(2))});
-    assert.deepEqual((await x.api('/api/today',{headers:me})).j.scores,{easy:[],medium:[],hard:[]});
+    assert.deepEqual((await x.api('/api/today',{headers:me})).j.scores,{easy:[],medium:[]});
     await x.api('/api/finish',{method:'POST',headers:me,body:body('')});await x.api('/api/finish',{method:'POST',headers:me,body:body('h')});
     await x.st.enter('800',day,'easy','222',{name:'Sam',points:150,gen:3,foals:4,mods:'',at:1});await x.st.enter('800',day,'easy','222',{name:'Sam',points:100,gen:4,foals:4,mods:'',at:2});
     const t=(await x.api('/api/today',{headers:me})).j;const best=Math.max(...['','h'].map(m=>replay(body(m)).points.total));assert.deepEqual(t.scores.easy.map(s=>[s.name,s.points,s.you]),[['Ix',best,true],['Sam',150,false]]);assert.ok(!JSON.stringify(t).includes('222'));

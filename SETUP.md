@@ -1,6 +1,6 @@
-# Goal horse for Discord: setup
+# Steedle for Discord: setup
 
-This is a horse breeding logic puzzle that opens inside Discord. Someone types `/goalhorse` in a server channel, the game opens there, and when they finish, the bot posts a picture of the goal horse's family tree. Everyone gets the same daily puzzle and plays it in their own time. Each copy belongs to whoever runs it, for their own server and friends.
+This is a horse breeding logic puzzle that opens inside Discord. Someone types `/steedle` in a server channel, the game opens there, and when they finish, the bot posts a picture of the goal horse's family tree. Everyone gets the same daily puzzle and plays it in their own time. Each copy belongs to whoever runs it, for their own server and friends.
 
 You need Node 20.12 or newer. There is nothing to install or build: `dist` holds the finished game, and `dist/server.mjs` runs it.
 
@@ -49,7 +49,7 @@ Copy `dist/.env.example` to `dist/.env` and fill in:
 
 ## 5. Start it (whoever hosts it)
 
-Run `node server.mjs` in `dist`. It should say **The /goalhorse command is set up.** It also prints the link that adds the bot to a server, for step 6.
+Run `node server.mjs` in `dist`. It should say **The /steedle command is set up.** It also prints the link that adds the bot to a server, for step 6.
 
 Then make it start with the computer, for example with Task Scheduler. It needs no administrator rights.
 
@@ -63,13 +63,13 @@ The game has to be running for this step.
 2. Open the link that step 5 printed and add the bot to the server. In each channel where people will play, the bot needs **View Channel**, **Send Messages** and **Attach Files**.
 3. **App Testers**: invite each friend by Discord username (50 at most).
 
-Then type `/goalhorse` in a channel and play an easy puzzle to the end. The family tree should appear in that channel.
+Then type `/steedle` in a channel and play an easy puzzle to the end. The family tree should appear in that channel.
 
 ## 7. What each friend does
 
 1. Accept the tester invitation that Discord emails them. It holds the Application ID.
 2. In Discord on a computer, open **User Settings > Advanced**, turn on **Application Test Mode**, and paste the Application ID.
-3. Type `/goalhorse` in the server.
+3. Type `/steedle` in the server.
 
 Discord opens an app like this only in servers with **fewer than 25 members**.
 
@@ -78,7 +78,7 @@ Discord opens an app like this only in servers with **fewer than 25 members**.
 | What you see | What to check |
 |---|---|
 | Saving the Interactions Endpoint URL fails | The game isn't running, the hostname doesn't reach it, something asks for a sign-in in front of it, or `DISCORD_PUBLIC_KEY` is wrong |
-| "Couldn't set up /goalhorse" at the start | `DISCORD_APP_ID` or `DISCORD_BOT_TOKEN` |
+| "Couldn't set up /steedle" at the start | `DISCORD_APP_ID` or `DISCORD_BOT_TOKEN` |
 | The game opens blank | The URL mapping, or the hostname |
 | "Signing in didn't work" | `DISCORD_CLIENT_SECRET`, and the lines the game prints |
 | "The bot couldn't post in this channel" | The bot's permissions in that channel |
@@ -87,7 +87,7 @@ Saved games and scores are in `dist/data`. When you update the game, replace eve
 
 ## What has and hasn't been tested
 
-Tested in code, with Discord faked: the signed slash command, sign-in, whole games on every level, saving and reopening, the daily scores, posting the picture, and the messages for when posting fails. All 307 puzzles can be won at their par with both kinds of herd.
+Tested in code, with Discord faked: the signed slash command, sign-in, whole games on every level, saving and reopening, the daily scores, posting the picture, and the messages for when posting fails. All 180 puzzles (easy and medium) can be won at their par with both kinds of herd.
 
 Not tested: anything against the real Discord, a real phone, or Windows. Step 6 is the first real test.
 

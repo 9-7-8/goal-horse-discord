@@ -2,7 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {randomBytes} from 'node:crypto';
-import {app,COMMAND,dayIn} from './app.js';
+import {app,COMMAND,OLD_COMMANDS,dayIn} from './app.js';
 import {discord as makeDiscord,keyFrom} from './discord.js';
 import {store as makeStore} from './store.js';
 
@@ -23,9 +23,10 @@ const discord=dev?{postPicture(channel,message,png,file){const d=path.join(cfg.d
 const server=app(cfg,{discord,store});
 server.on('error',e=>stop(e.code==='EADDRINUSE'?`Port ${cfg.port} is taken. Set another PORT in .env.`:e.message));
 server.listen(cfg.port,cfg.host,async()=>{
-  console.log(`Goal horse is on http://${cfg.host}:${cfg.port}${dev?' in test mode. Nothing goes to Discord.':''}`);
+  console.log(`Steedle is on http://${cfg.host}:${cfg.port}${dev?' in test mode. Nothing goes to Discord.':''}`);
   if(dev)return;
-  try{await discord.addCommand(COMMAND);console.log('The /goalhorse command is set up.');}catch(e){console.error(`Couldn't set up /goalhorse. ${e.message}. Check DISCORD_APP_ID and DISCORD_BOT_TOKEN, then start again.`);}
+  try{await discord.addCommand(COMMAND);console.log('The /steedle command is set up.');}catch(e){console.error(`Couldn't set up /steedle. ${e.message}. Check DISCORD_APP_ID and DISCORD_BOT_TOKEN, then start again.`);}
+  try{await discord.dropCommands(OLD_COMMANDS);}catch(e){console.error(`Couldn't take down the old commands (${OLD_COMMANDS.join(', ')}). ${e.message}.`);}
   console.log(`To add the bot to a server: https://discord.com/oauth2/authorize?client_id=${cfg.appId}&scope=bot+applications.commands&permissions=274877942784`);
 });
 let closing=false;

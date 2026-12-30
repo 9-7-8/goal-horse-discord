@@ -1,6 +1,6 @@
-# Goal horse
+# Steedle
 
-![Goal horse logo](logo/goal-horse-logo.png)
+![Steedle logo](logo/goal-horse-logo.png)
 
 A horse breeding logic puzzle. You start with a small herd, and you breed foals to reach a goal coat colour in as few generations as you can. At the end you get a picture of the goal horse's family tree. Genes, colour names and lost-foal conditions follow [Open Equine Genetics](https://github.com/9-7-8/open-equine-genetics).
 
@@ -8,15 +8,15 @@ There are two ways to play it.
 
 ## Play in your browser
 
-**https://9-7-8.github.io/goal-horse-discord/**
+**https://9-7-8.github.io/steedle/**
 
 Nothing to install and no account. Your games, notes and best scores stay in your own browser, and nobody else sees them. When you reach the goal, **Download the family tree** saves the picture. The daily puzzle changes at midnight where you are.
 
 ## Run it as a Discord bot
 
-In the Discord version, people type `/goalhorse` in a server and the game opens inside Discord. Everyone in the server plays the same daily puzzle and sees each other's scores, and the bot posts each winner's family tree in the channel.
+In the Discord version, people type `/steedle` in a server and the game opens inside Discord. Everyone in the server plays the same daily puzzle and sees each other's scores, and the bot posts each winner's family tree in the channel.
 
-1. Download the bot from [Releases](https://github.com/9-7-8/goal-horse-discord/releases): the zip on the newest release.
+1. Download the bot from [Releases](https://github.com/9-7-8/steedle/releases): the zip on the newest release.
 2. Follow [SETUP.md](SETUP.md). You need a computer that stays on, Node 20.12 or newer, and a public web address that points to it (Cloudflare Tunnel or Tailscale Funnel work). Nothing to install or build: `dist/server.mjs` is the whole server.
 
 Your bot is yours: its keys stay on your computer, and its saved games and scores are in `dist/data` there.
@@ -59,7 +59,7 @@ This is a bigger job, because the 11 genes are counted on in several places. Wor
 2. **`src/shared/horse.js`:** draw it in `look()` / `horseSVG()`, or it will look like a horse without it.
 3. **`src/shared/bank.json`:** every puzzle's codes need one more digit, in the new gene's place.
    - Each puzzle has `g`, the goal; `p`, the starting herd; `s`, the starting herd for **More disease**; `r`, the par in generations; and `f` and `fs`, the par in foals.
-   - The tool that made the 307 puzzles isn't in this repository yet. To write your own, pick a herd and a goal, then get the par from `plan()` in `test/solver.js`.
+   - The 180 puzzles (90 easy, 90 medium) are made by `tools/make-puzzles.js`; see [tools/README.md](tools/README.md). To write your own, pick a herd and a goal, then get the par from `plan()` in `test/solver.js`.
 4. **`test/solver.js`:** it counts on 11 genes in bit masks: `N=2048` (2 to the 11th), `LET` (which genes are lethal) and the numbers in `accept()`. Widen these for 12 genes.
 5. **Check it:** run `pnpm test`, which plays every puzzle to the end at its par, then build.
 

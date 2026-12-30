@@ -1,27 +1,42 @@
 // The rules both sides share: which puzzle is up, what it is worth, and a check that a finished game is real.
-import {LOCI,NL,geno,coatName,lostTo,vetIssues,matches,mulberry} from './engine.js';
+import {LOCI,NL,COAT,ID,geno,encode,decode,plainHorse,isPlain,canCome,coatName,seenName,lostTo,vetIssues,matches,mulberry} from './engine.js';
 import BANK from './bank.json' with {type:'json'};
 // Famous horses from github.com/9-7-8/foundation-horses (puzzle/foundation.json), by their genes in the puzzle's code.
 import FOUNDERS from './founders.json' with {type:'json'};
 
-const LEVELS={easy:['Easy',2],medium:['Medium',3],hard:['Hard',4]};
+// Hard (['Hard',4], 16 founders) is out for now: its puzzles took too long to make (tools/README.md). LV keeps its seed.
+const LEVELS={easy:['Easy',2],medium:['Medium',3]};
 const MODS=[ // id, name, times, what it does
   ['r','Random codes',3,'you pick only a foal\'s coat and sex, and its exact code falls by chance.'],
   ['h','Hidden genetics',2,'the starting herd\'s and the goal\'s codes are hidden. With random codes on too, every code is hidden.'],
-  ['d','More disease',2,'the starting herd carries far more lethal genes, and the goal foal must be healthy.']];
+  ['d','More disease',2,'the starting herd carries far more lethal genes, and the goal foal must be healthy.'],
+  ['a','Adult greys',1.5,'grey horses are drawn fully grey, so the colour under the grey can\'t be seen. Only with hidden genetics.']];
+// Adult greys counts only with hidden genetics.
+const real=mods=>mods.includes('a')&&!mods.includes('h')?mods.replace('a',''):mods;
 const NAMES='Juniper,Bramble,Clover,Thistle,Marigold,Fennel,Sorrel,Willow,Aspen,Hazel,Rowan,Sage,Linden,Yarrow,Tansy,Heather,Laurel,Poppy,Cedar,Maple,Alder,Bracken,Cricket,Sparrow,Wren,Lark,Finch,Magpie,Plover,Heron,Kestrel,Merlin,Osprey,Swift,Dapper,Biscuit,Pepper,Nutmeg,Cinnamon,Ginger,Saffron,Paprika,Treacle,Toffee,Pretzel,Waffle,Pumpkin,Acorn,Hickory,Walnut,Pecan,Almond,Quince,Damson,Cherry,Apricot,Fig,Olive,Barley,Oats,Rye,Millet,Harvest,Autumn,Winter,Solstice,Equinox,Comet,Orbit,Nova,Eclipse,Meteor,Lantern,Ember,Cinder,Flint,Slate,Granite,Pebble,Cobble,Quartz,Agate,Jasper,Garnet,Opal,Topaz,Pearl,Coral,Tide,Ripple,Brook,River,Delta,Harbor,Anchor,Compass,Voyage,Drift,Mist,Drizzle,Thunder,Zephyr,Gale,Breeze,Storm,Rainy,Puddle,Meadow,Prairie,Canyon,Mesa,Summit,Ridge,Valley,Fable,Riddle,Rhyme,Sonnet,Ballad,Waltz,Tango,Polka,Fiddle,Banjo,Cello,Piccolo,Tempo,Domino,Checkers,Puzzle,Rook,Bishop,Knight,Jubilee,Carnival,Ribbon,Velvet,Tweed,Denim,Calico,Gingham,Paisley,Button,Thimble,Bobbin'.split(',');
 const LV={easy:0,medium:1,hard:2};
 const pl=(n,w)=>n+' '+w+(n===1?'':'s'), cap=s=>s[0].toUpperCase()+s.slice(1);
 
-const dec=s=>[...s].map(Number);
+// A horse's code: its sex letter, then the engine's code (two characters per locus). The goal's code may leave the sex out.
+// Old bank codes (one digit per locus: copies of the variant at the loci of the first game) are still read until the bank is
+// remade: 11 digits for extension, agouti, cream, silver, dun, tobiano, frame and four health genes; 13 with grey and dominant white.
+const OLD=[['extension','e'],['agouti','a'],['matp','Cr'],['silver','Z'],['dun','D'],['tobiano','To'],['ednrb','O'],['grey','G3'],['kit','W4'],['gbe1','gbed'],['prkdc','scid'],['myo5a','lfs'],['plod1','ffs']];
+function oldCode(s,male){
+  const loci=s.length===11?OLD.slice(0,7).concat(OLD.slice(9)):OLD,g=plainHorse(male);
+  loci.forEach(([id,v],k)=>{const l=ID[id],L=LOCI[l],n=+s[k],w=L.p,x=L.al.indexOf(v);g[l]=n===0?[w,w]:n===1?[Math.min(w,x),Math.max(w,x)]:[x,x];});
+  return g;
+}
+const dec=(s,sex)=>{if(/^[FM]/.test(s)){sex=s[0];s=s.slice(1);}sex??='F';return{sex,g:/^[012]+$/.test(s)&&(s.length===11||s.length===13)?oldCode(s,sex==='M'):decode(s)};};
+const codeOf=h=>h.sex+encode(h.g);
 const dailyIndex=(level,day)=>Math.floor(mulberry((day*3+LV[level])*2654435761|0)()*BANK[level].length);
-const times=mods=>MODS.reduce((t,m)=>mods.includes(m[0])?t*m[2]:t,1);
-const modLetters=mods=>MODS.filter(m=>mods.includes(m[0])).map(m=>m[0]).join('');
+const times=mods=>MODS.reduce((t,m)=>real(mods).includes(m[0])?t*m[2]:t,1);
+const modLetters=mods=>MODS.filter(m=>real(mods).includes(m[0])).map(m=>m[0]).join('');
 
 function puzzle(level,index,mods){
-  const b=BANK[level][index],sick=mods.includes('d'),pool=(sick?b.s:b.p).map(s=>({sex:s[0],g:dec(s.slice(1))}));
-  return{level,index,mods,healthy:sick,random:mods.includes('r'),hidden:mods.includes('h'),goal:dec(b.g),pool,
-    active:LOCI.map((_,l)=>l).filter(l=>l<2||pool.some(h=>h.g[l])),par:b.r,parFoals:sick?b.fs:b.f};
+  mods=real(mods);const b=BANK[level][index],sick=mods.includes('d'),pool=(sick?b.s:b.p).map(s=>dec(s)),goal=dec(b.g).g;
+  // the genes in play: any the starting herd or the goal has other than plain copies of, and always extension and agouti
+  return{level,index,mods,healthy:sick,random:mods.includes('r'),hidden:mods.includes('h'),adult:mods.includes('a'),goal,pool,
+    active:LOCI.map((_,l)=>l).filter(l=>LOCI[l].always||pool.some(h=>!isPlain(l,h.g[l]))||!isPlain(l,goal[l])),par:b.r,parFoals:sick?b.fs:b.f};
 }
 // The same puzzle gives the same names, so a finished game needs only its foals to be told again.
 // In Discord, the server's members come first (people), shuffled the same way for everyone in that server.
@@ -39,7 +54,7 @@ const cleanNames=list=>{const seen=new Set(),out=[];for(const x of list){const n
 const BYCODE=new Map();for(const f of FOUNDERS){if(!BYCODE.has(f.horse))BYCODE.set(f.horse,[]);BYCODE.get(f.horse).push(f.name);}
 const founderCache=new Map();
 function founderNames(level,index,pool){
-  const codes=pool.map(h=>h.sex+h.g.join('')),k=level+index+':'+codes.join(',');if(founderCache.has(k))return founderCache.get(k);
+  const codes=pool.map(codeOf),k=level+index+':'+codes.join(',');if(founderCache.has(k))return founderCache.get(k);
   const r=mulberry(index*131+LV[level]+7),used=new Set();
   const out=codes.map(c=>{const free=(BYCODE.get(c)||[]).filter(n=>!used.has(n));if(!free.length)return null;const n=free[Math.floor(r()*free.length)];used.add(n);return n;});
   founderCache.set(k,out);return out;
@@ -91,7 +106,7 @@ function inbredFoals(herd,goal){
 // How many foals you breed doesn't count; each inbred foal costs 25.
 function points(P,gen,inbred,ob=false){
   const eg=Math.max(0,gen-P.par),bonus=ob?50*P.par:0,base=Math.max(10,P.par*100-50*eg-25*inbred)+bonus;
-  return{base,eg,inbred,bonus,total:base*times(P.mods)};
+  return{base,eg,inbred,bonus,total:Math.round(base*times(P.mods))};
 }
 
 // Plays a finished game again from its list of foals. Throws when something in it could not have happened.
@@ -106,9 +121,10 @@ function replay({level,index,mods,foals},people=[]){
   foals.forEach((f,n)=>{
     if(!Array.isArray(f)||f.length!==4)no('foal '+n);
     const[dam,sire,sex,code]=f,a=Number.isInteger(dam)&&herd[dam],b=Number.isInteger(sire)&&herd[sire];
-    if(!a||!b||a.sex!=='F'||b.sex!=='M'||(sex!=='F'&&sex!=='M')||typeof code!=='string'||!/^[012]+$/.test(code)||code.length!==NL)no('foal '+n);
-    const g=dec(code);
-    for(let l=0;l<NL;l++){const lo=(a.g[l]===2)+(b.g[l]===2),hi=(a.g[l]>0)+(b.g[l]>0);if(g[l]<lo||g[l]>hi)no('foal '+n+' cannot come from its parents');}
+    if(!a||!b||a.sex!=='F'||b.sex!=='M'||(sex!=='F'&&sex!=='M')||typeof code!=='string')no('foal '+n);
+    let g;try{g=decode(code);}catch{no('foal '+n);}
+    // each copy from a parent; on brindle (x-linked) a colt gets nothing from his sire and a filly gets his one copy
+    if(!canCome(a.g,b.g,g,sex))no('foal '+n+' cannot come from its parents');
     if(lostTo(g))no('foal '+n+' would have been lost');
     const won=matches(g,goal,P.healthy);
     if(won!==(n===foals.length-1))no(won?'the goal came earlier':'the goal was not reached');
@@ -118,5 +134,5 @@ function replay({level,index,mods,foals},people=[]){
   return{P,herd,winner:w,goal,foals:foals.length,points:points(P,w.gen,inbredFoals(herd,w.id),outbred(herd,w.id))};
 }
 
-export{LEVELS,MODS,BANK,MAX_FOALS,dec,dailyIndex,times,modLetters,puzzle,names,cleanNames,nameOf,foalName,outbred,inbredFoals,points,replay,pl,cap};
-export{LOCI,NL,geno,coatName,lostTo,vetIssues,matches,mulberry};
+export{LEVELS,MODS,BANK,MAX_FOALS,dec,codeOf,dailyIndex,times,modLetters,puzzle,names,cleanNames,nameOf,foalName,outbred,inbredFoals,points,replay,pl,cap};
+export{LOCI,NL,COAT,geno,isPlain,encode,decode,coatName,seenName,lostTo,vetIssues,matches,mulberry};

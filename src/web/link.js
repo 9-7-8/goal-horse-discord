@@ -28,7 +28,7 @@ async function connect(onSaveTrouble){
   tell=onSaveTrouble;
   const cfg=await(await api('/api/config')).json();let body={};
   if(!cfg.dev){
-    if(!inDiscord)throw say('This game opens inside Discord. In your server, type /goalhorse.',true);
+    if(!inDiscord)throw say('This game opens inside Discord. In your server, type /steedle.',true);
     if(!sdk){sdk=new DiscordSDK(cfg.appId);await sdk.ready();}
     let code;try{({code}=await sdk.commands.authorize({client_id:cfg.appId,response_type:'code',state:'',prompt:'none',scope:['identify']}));}
     catch{throw say('The game needs your Discord name to keep your scores. Allow it to start playing.');}

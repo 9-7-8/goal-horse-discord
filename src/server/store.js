@@ -1,6 +1,8 @@
 // One small JSON file per player: saved games, notes and best scores.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+// Keys for hard are still taken (the level is out for now): a page left open from before would otherwise be refused
+// on every save. The game no longer reads them.
 const LIMIT=1_500_000,KEY=/^(ui|(game|score|know)\.(easy|medium|hard)\.\d{1,4}(\.r?h?d?)?)$/;
 
 function store(dir){

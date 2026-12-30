@@ -1,6 +1,6 @@
 // Draws the goal horse's family tree as one picture: the goal on the left, parents to the right, sire above dam.
 import {horseSVG} from './horse.js';
-import {LOCI,geno,coatName,MODS,LEVELS,pl,cap} from './puzzle.js';
+import {LOCI,geno,isPlain,coatName,seenName,MODS,LEVELS,pl,cap} from './puzzle.js';
 
 const CW=308,CH=112,GX=54,GY=16,PAD=36,HEAD=150;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -25,13 +25,13 @@ function treeSVG(game,{puzzleName,bare=false}){
   const X=d=>x0+d*(CW+GX),Y=y=>y0+y*(CH+GY);
   let lines='',cards='';
   const card=n=>{const{h}=n,x=X(n.d),y=Y(n.y),mare=h.sex==='F',top=n===root,hide=P.hidden&&(P.random||!h.gen);
-    const codes=P.active.filter(l=>l<2||h.g[l]).map(l=>geno(l,h.g[l]));
-    const coat=wrap(cap(coatName(h.g)).split(' '),23,2),code=hide?['Code hidden']:wrap(codes,27,coat.length>1?2:3);
+    const codes=P.active.filter(l=>LOCI[l].always||!isPlain(l,h.g[l])).map(l=>geno(l,h.g[l]));
+    const coat=wrap(cap(top?coatName(h.g):seenName(h.g,P.adult)).split(' '),23,2),code=hide?['Code hidden']:wrap(codes,27,coat.length>1?2:3);
     const tall=27+coat.length*17+code.length*16+(n.again?18:0);let ty=y+Math.max(24,(CH-tall)/2+19),t=`<text x="${x+126}" y="${ty}" font-family="Rokkitt" font-weight="700" font-size="22" fill="#16291d">${esc(h.name)}<tspan font-family="Figtree" font-weight="400" font-size="13" fill="#48604f" dx="7">${mare?'mare':'stallion'}</tspan></text>`;
     ty+=1;for(const c of coat)t+=`<text x="${x+126}" y="${ty+=17}" font-family="Figtree" font-weight="700" font-size="14.500" fill="#16291d">${esc(c)}</text>`;
     ty+=1;for(const c of code)t+=`<text x="${x+126}" y="${ty+=16}" font-family="Figtree" font-weight="600" font-size="12.500" fill="#48604f">${esc(c)}</text>`;
     if(n.again)t+=`<text x="${x+126}" y="${ty+17}" font-family="Figtree" font-weight="600" font-size="12.500" fill="#1f4fbf">Family shown above</text>`;
-    const pic=horseSVG(h.g,'',h.id).replace('<svg ',`<svg x="${x+7}" y="${y+12}" width="110" height="${110*146/180}" `);
+    const pic=horseSVG(h.g,'',h.id,P.adult&&!top).replace('<svg ',`<svg x="${x+7}" y="${y+12}" width="110" height="${110*146/180}" `);
     cards+=`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="14" fill="#fdfef9"/><path d="M${x+14} ${y}H${x+118}V${y+CH}H${x+14}A14 14 0 0 1 ${x} ${y+CH-14}V${y+14}A14 14 0 0 1 ${x+14} ${y}Z" fill="#b9d29a"/>${pic}${t}`+(top?`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="14" fill="none" stroke="#1f4fbf" stroke-width="4"/>`:'');
     if(bare)cards+=`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="14" fill="transparent" data-see="${h.id}" style="cursor:pointer"><title>${esc(h.name)}</title></rect>`;
     if(n.sire){for(const p of[n.sire,n.dam]){const a=x+CW,m=a+GX/2,b=X(p.d),y1=y+CH/2,y2=Y(p.y)+CH/2;lines+=`<path d="M${a} ${y1}H${m}V${y2}H${b}" fill="none" stroke="#6b8f5e" stroke-width="4" stroke-linejoin="round"/>`;card(p);}}

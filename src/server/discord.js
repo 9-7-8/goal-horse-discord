@@ -18,7 +18,7 @@ class DiscordError extends Error{constructor(what,status,code){super(`${what}: D
 
 function discord({appId,clientSecret,botToken,fetch=globalThis.fetch}){
   async function call(what,path,{method='GET',auth='Bot '+botToken,body,headers={}}={},tries=2){
-    const r=await fetch(API+path,{method,headers:{...(auth?{Authorization:auth}:{}),'User-Agent':'DiscordBot (goal-horse, 0.1.0)',...headers},body,signal:AbortSignal.timeout(15000)});
+    const r=await fetch(API+path,{method,headers:{...(auth?{Authorization:auth}:{}),'User-Agent':'DiscordBot (steedle, 0.2.0)',...headers},body,signal:AbortSignal.timeout(15000)});
     const data=await r.json().catch(()=>({}));
     if(r.status===429&&tries>0){await wait(Math.min(10,Number(data.retry_after)||1)*1000);return call(what,path,{method,auth,body,headers},tries-1);}
     if(!r.ok)throw new DiscordError(what,r.status,data.code);
@@ -49,6 +49,8 @@ function discord({appId,clientSecret,botToken,fetch=globalThis.fetch}){
       return out;
     },
     // Making a command under a name that exists updates it, so this is safe on every start.
+    // Takes down this app's commands with any of these names (a renamed command would otherwise stay listed).
+    async dropCommands(names){const all=await call('listing the commands',`/applications/${appId}/commands`);for(const c of all)if(names.includes(c.name))await call('removing an old command',`/applications/${appId}/commands/${c.id}`,{method:'DELETE'});},
     addCommand:c=>call('adding the command',`/applications/${appId}/commands`,{method:'POST',...json(c)}),
     postPicture(channel,message,png,filename,description){
       const f=new FormData();
