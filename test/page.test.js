@@ -153,7 +153,7 @@ test('choosing a code starts each gene on a green choice where there is one, els
     assert.ok(green>=3&&most>=20,`checked ${green} green and ${most} most-yellow starts (${kept} kept their first choice)`);
     assert.deepEqual(p.errs,[]);
   }finally{x.down();}});
-for(const[level,mods]of[['beginner',''],['beginner','hd'],['easy',''],['medium',''],['medium','r'],['easy','h'],['easy','hd'],['medium','x'],['easy','hdx']])test(`plays ${level} ${mods||'plain'} to the goal and posts the tree`,async()=>{
+for(const[level,mods]of[['beginner',''],['beginner','hd'],['easy',''],['medium',''],['medium','r'],['easy','h'],['easy','hd'],['medium','x'],['easy','hdx'],['hard',''],['expert','x']])test(`plays ${level} ${mods||'plain'} to the goal and posts the tree`,async()=>{
   const x=await up();try{
     const p=page(x,{seed:level.length*7+mods.length}),{D}=p;await p.ready();
     assert.equal(p.cmds[0].args.scope.join(),'identify');assert.ok(p.asked.every(u=>u.startsWith('/.proxy/api/')),p.asked.join());
