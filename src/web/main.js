@@ -37,9 +37,12 @@ function related(a,b){const x=ancestors(a),y=ancestors(b);if(x.has(b)||y.has(a))
 function seg(el,items,cur,fn){$(el).innerHTML=items.map(([v,t])=>`<button data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join('');$(el).querySelectorAll('button').forEach(b=>b.onclick=()=>fn(b.dataset.v));}
 // The code as breeders write it. Genes with no variant copy are left out, except extension and agouti.
 // sets: for each gene, the copy counts still possible.
-function code(sets){
+// need: colour green each choice that matches the goal at a gene the goal pins down (never with hidden genetics).
+const needs=()=>{if(P.hidden)return null;const st=goalSets();return st.map((v,l)=>l<7&&v.length<3?v:null);};
+const nd=(N,l,n,t)=>N&&N[l]&&N[l].includes(n)?`<b class="need">${t}</b>`:t;
+function code(sets,need=false){const N=need&&needs();
   return P.active.map(l=>{const v=sets[l],some=v.filter(n=>n>0||l<2);if(!some.length)return'';
-    return `<span${l>6?' class="bad"':''}>${some.map(n=>geno(l,n)).join(' or ')}${l>=2&&v.includes(0)?' or clear':''}</span>`;}).join('');}
+    return `<span${l>6?' class="bad"':''}>${some.map(n=>nd(N,l,n,geno(l,n))).join(' or ')}${l>=2&&v.includes(0)?' or '+nd(N,l,0,'clear'):''}</span>`;}).join('');}
 const hidden=h=>P.hidden&&(P.random||!h.gen);
 const codeOf=g=>`<div class="code">${code(g.map(n=>[n]))}</div>`;
 // Disease genes are never a choice: with chosen codes a foal always gets none (a carrier has only one copy to
@@ -104,7 +107,7 @@ function pickCode(name){
   made={name,sets,g:sets.map(v=>v[0]??0)};drawCode();}
 function drawCode(){
   const f=H(pick.F),m=H(pick.M),open3=P.active.filter(l=>made.sets[l].length>1);
-  open('Choose its code',`<div class="pic">${horseSVG(made.g,made.name,f.id+m.id)}</div><p><b>${cap(made.name)}</b> foal of ${esc(f.name)} and ${esc(m.name)}</p>${codeOf(made.g)}<div class="gap"></div>${open3.map(l=>`<fieldset><legend>${LOCI[l].name}</legend><div class="opts">${made.sets[l].map(n=>`<button data-gene="${l}" data-count="${n}" aria-pressed="${made.g[l]===n}">${geno(l,n)}</button>`).join('')}</div></fieldset>`).join('')}<div class="add"><button class="go" data-add="F">Add mare</button><button class="go" data-add="M">Add stallion</button></div><button data-act="back">Back to all foals</button>`,true);}
+  open('Choose its code',`<div class="pic">${horseSVG(made.g,made.name,f.id+m.id)}</div><p><b>${cap(made.name)}</b> foal of ${esc(f.name)} and ${esc(m.name)}</p><div class="code">${code(made.g.map(n=>[n]),true)}</div><div class="gap"></div>${open3.map(l=>`<fieldset><legend>${LOCI[l].name}</legend><div class="opts">${made.sets[l].map(n=>`<button data-gene="${l}" data-count="${n}" aria-pressed="${made.g[l]===n}"${(needs()||[])[l]?.includes(n)?' class="need"':''}>${geno(l,n)}</button>`).join('')}</div></fieldset>`).join('')}<div class="add"><button class="go" data-add="F">Add mare</button><button class="go" data-add="M">Add stallion</button></div><button data-act="back">Back to all foals</button>`,true);}
 // The goal foal in one tap: its sex doesn't matter, and without random codes it gets a code that wins
 // (no lethal copies, and healthy when the goal must be). With random codes, chance still decides.
 function winFoal(name){
@@ -123,7 +126,7 @@ function choose(note,top){ // every foal this pair can have
   const mine=G.herd.filter(h=>h.dam===f.id&&h.sire===m.id);
   let s=`<p>Pick any foal, as often as you like. Each will be generation ${1+Math.max(f.gen,m.gen)}. ${!P.random?'Where a code says “or”, you choose which.':P.hidden?'You choose its coat and sex, and the rest falls by chance.':'You choose its coat and sex. Where a code says “or”, chance decides.'}</p>`;
   if(o.lost.length)s+=`<p class="lost">Some foals from this pair would be lost to ${o.lost.map(low).join(' and ')}. Those can't be picked.</p>`;
-  s+=`<div class="herd">${list.map(c=>{const got=mine.filter(h=>coatName(h.g)===c.name);return `<article class="card${c.name===goal?' hit':''}">${horseSVG([...c.ways[0][0],0,0,0,0],c.name,f.id+m.id)}<div class="t grow"><div class="c">${cap(c.name)}</div>${P.random&&P.hidden?'':`<div class="code">${code(foalSets(o,c))}</div>`}${c.name===goal?`<div class="k">${P.healthy?'The goal color':'The goal horse'}</div>`:''}${got.length?`<div class="m">Picked: ${got.map(h=>esc(h.name)+(h.vet&&h.vet!=='clear'?' ('+esc(h.vet)+')':'')).join(', ')}</div>`:''}</div>${c.name===goal?`<button class="go pick" data-win="${esc(c.name)}">Breed the goal foal</button>`:P.random||exact(foalSets(o,c))?`<div class="two"><button data-foal="${esc(c.name)}" data-sex="F" aria-label="Pick a ${esc(c.name)} mare">Mare</button><button data-foal="${esc(c.name)}" data-sex="M" aria-label="Pick a ${esc(c.name)} stallion">Stallion</button></div>`:`<button class="pick" data-coat="${esc(c.name)}">Choose code</button>`}</article>`;}).join('')}</div>`;
+  s+=`<div class="herd">${list.map(c=>{const got=mine.filter(h=>coatName(h.g)===c.name);return `<article class="card${c.name===goal?' hit':''}">${horseSVG([...c.ways[0][0],0,0,0,0],c.name,f.id+m.id)}<div class="t grow"><div class="c">${cap(c.name)}</div>${P.random&&P.hidden?'':`<div class="code">${code(foalSets(o,c),true)}</div>`}${c.name===goal?`<div class="k">${P.healthy?'The goal color':'The goal horse'}</div>`:''}${got.length?`<div class="m">Picked: ${got.map(h=>esc(h.name)+(h.vet&&h.vet!=='clear'?' ('+esc(h.vet)+')':'')).join(', ')}</div>`:''}</div>${c.name===goal?`<button class="go pick" data-win="${esc(c.name)}">Breed the goal foal</button>`:P.random||exact(foalSets(o,c))?`<div class="two"><button data-foal="${esc(c.name)}" data-sex="F" aria-label="Pick a ${esc(c.name)} mare">Mare</button><button data-foal="${esc(c.name)}" data-sex="M" aria-label="Pick a ${esc(c.name)} stallion">Stallion</button></div>`:`<button class="pick" data-coat="${esc(c.name)}">Choose code</button>`}</article>`;}).join('')}</div>`;
   open(`${f.name} × ${m.name}`,s,true);$('dlgNote').textContent=note||'';$('dlg').scrollTop=keep;
 }
 function take(name,sex,chosen){
