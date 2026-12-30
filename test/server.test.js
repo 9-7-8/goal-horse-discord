@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {app,dayIn} from '../src/server/app.js';import {discord} from '../src/server/discord.js';import {store} from '../src/server/store.js';
-import {BANK_ID,NEEDS,puzzle,times,replay,dailyIndex,BANK,MODS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName,NL,LOCI} from '../src/shared/engine.js';import {solve} from './solver.js';
+import {BANK_ID,NEEDS,puzzle,times,replay,dailyIndex,BANK,MODS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName,NL,LOCI} from '../src/shared/engine.js';import {solve} from './solver.js';import {horseSVG} from '../src/shared/horse.js';
 const {publicKey,privateKey}=generateKeyPairSync('ed25519'),pub=publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('hex');
 const root=path.resolve(import.meta.dirname,'..');
 async function up(){
@@ -105,6 +105,12 @@ test('friends play the same daily in their own time and see each other\'s scores
     x.world.guild='801';const other=await login(x);assert.deepEqual((await x.api('/api/today',{headers:other})).j.scores.easy,[]);
     assert.deepEqual((await store(x.data).board('800',day)).easy['222'].points,150);
   }finally{x.down();}});
+test('tobiano and frame patches are drawn per horse: the same horse always looks the same, different horses differ',()=>{
+  const found={};for(const l in BANK)for(let i=0;i<BANK[l].length;i++)for(const h of puzzle(l,i,'').pool){const n=coatName(h.g);for(const k of['frame','tobiano'])if(n.includes(k))(found[k]??=[]).push(h.g);}
+  const svg=(g,sd)=>horseSVG(g,'',sd).replace(/\bh\d+/g,'h'); // each picture gets its own ids; the shapes are what count
+  for(const k of['frame','tobiano']){const gs=found[k].slice(0,8);assert.ok(gs.length>=4,k);
+    assert.equal(svg(gs[0],3),svg(gs[0],3));assert.notEqual(svg(gs[0],3),svg(gs[0],4));
+    assert.equal(new Set(gs.map((g,i)=>svg(g,i))).size,gs.length);}});
 test('more disease counts only with random codes, adult greys only with hidden genetics',()=>{
   assert.equal(times('d'),1);assert.equal(times('rd'),6);assert.equal(times('a'),1);assert.equal(times('ha'),3);
   assert.throws(()=>replay({level:'easy',index:0,mods:'d',foals:[]}),/unknown modifiers/);

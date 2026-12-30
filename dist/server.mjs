@@ -1797,6 +1797,20 @@ function look(g, adult = false) {
   };
 }
 var _h = 0;
+var rng = (seed, g) => {
+  let h = seed * 2654435761 >>> 0;
+  for (const c of JSON.stringify(g)) {
+    h ^= c.charCodeAt(0);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return () => {
+    h = h + 1831565813 >>> 0;
+    let t = h;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+};
 function horseSVG(g, label, seed = 0, adult = false) {
   const L = look(g, adult), id = "h" + ++_h, j = seed * 37 % 9 - 4, k = seed * 53 % 7 - 3;
   const far = mix(L.b, "#000000", 0.22), farP = mix(L.p, "#000000", 0.2), shade = mix(L.b, "#000000", 0.3), lite = mix(L.b, "#ffffff", 0.28);
@@ -1842,8 +1856,36 @@ function horseSVG(g, label, seed = 0, adult = false) {
   }
   const hoof = legs.map((t) => t && t < 134 || L.pale || L.wh ? "#c9ad8c" : "#3a322d");
   const legW = legWhite(legs, ragged);
-  const tobPatch = `<path d="M${84 + j} 40C${100 + j} 44 ${108 + j} 40 ${112 + j} 44C${110 + j} 56 ${117 + j} 66 ${108 + j} 78C${102 + j} 86 ${98 + j} 96 ${86 + j} 102C${76 + j} 96 ${84 + j} 82 ${78 + j} 72C${72 + j} 60 ${82 + j} 52 ${84 + j} 40Z" fill="${W}"/><path d="M34 ${74 + k}C44 ${66 + k} 56 ${74 + k} 58 ${86 + k}C58 98 40 100 30 98Z" fill="${W}"/><path d="M118 ${46 + k}C128 ${40 + k} 138 ${46 + k} 142 ${58 + k}C150 70 146 90 134 92C124 86 130 72 122 ${64 + k}Z" fill="${W}"/>`;
-  const frm = `<path d="M${58 + j} 66L${66 + j} 62L${74 + j} 66L${84 + j} 61L${95 + j} 67L${106 + j} 63L${113 + j} 70L${109 + j} 80L${99 + j} 79L${90 + j} 87L${79 + j} 81L${69 + j} 84L${60 + j} 77Z" fill="${W}"/><path d="M126 ${54 + k}L134 ${46 + k}L141 ${52 + k}L139 ${64 + k}L131 ${70 + k}Z" fill="${W}"/>`;
+  const R = rng(seed, g), blob = (cx, cy, rx, ry, n, jag, smooth) => {
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, f2 = 1 - jag / 2 + R() * jag;
+      pts.push([cx + Math.cos(a) * rx * f2, cy + Math.sin(a) * ry * f2]);
+    }
+    if (!smooth) return `<path d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join("L")}Z" fill="${W}"/>`;
+    const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], f = (v) => v.toFixed(1);
+    let d = `M${m(pts[n - 1], pts[0]).map(f).join(" ")}`;
+    for (let i = 0; i < n; i++) {
+      const q = m(pts[i], pts[(i + 1) % n]);
+      d += `Q${f(pts[i][0])} ${f(pts[i][1])} ${f(q[0])} ${f(q[1])}`;
+    }
+    return `<path d="${d}Z" fill="${W}"/>`;
+  };
+  let tobPatch = "";
+  {
+    const n = 2 + Math.floor(R() * 3);
+    for (let i = 0; i < n; i++) {
+      const cx = 48 + R() * 92;
+      tobPatch += blob(cx, 48 + R() * 22, 10 + R() * 16, 22 + R() * 20, 9, 0.5, true);
+    }
+    if (R() < 0.6) tobPatch += blob(128 + R() * 10, 52 + R() * 8, 8 + R() * 6, 12 + R() * 6, 7, 0.4, true);
+  }
+  let frm = "";
+  {
+    const n = 1 + Math.floor(R() * 3);
+    for (let i = 0; i < n; i++) frm += blob(60 + R() * 58, 66 + R() * 14, 10 + R() * 22, 5 + R() * 9, 14, 0.7, false);
+    if (R() < 0.5) frm += blob(130 + R() * 6, 58 + R() * 6, 5 + R() * 4, 5 + R() * 4, 9, 0.6, false);
+  }
   let inner = `<path d="M30 96C60 78 110 92 150 70L150 104H30Z" fill="${shade}" opacity=".28"/><path d="M46 52C62 46 88 58 108 53C90 64 62 60 46 60Z" fill="${lite}" opacity=".35"/>`;
   if (L.sh === "darkest") inner += `<g fill="#b0673a" opacity=".55"><ellipse cx="180" cy="49" rx="7" ry="6"/><ellipse cx="128" cy="86" rx="9" ry="5"/><ellipse cx="62" cy="84" rx="8" ry="5"/></g>`;
   if (L.so) {
