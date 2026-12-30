@@ -1,7 +1,7 @@
 // The puzzle page. The rules live in ../shared, and link.js talks to Discord and to our server.
 import {LOCI,coatName,geno,vetIssues,matches,possible,drawFoal} from '../shared/engine.js';
 import {horseSVG} from '../shared/horse.js';
-import {BANK,LEVELS,MODS,dailyIndex,puzzle,points,outbred,times as worth,nameOf,foalName,pl,cap} from '../shared/puzzle.js';
+import {BANK,LEVELS,MODS,dailyIndex,puzzle,points,outbred,inbredFoals,times as worth,nameOf,foalName,pl,cap} from '../shared/puzzle.js';
 import {store,today,connect,finish,scoresToday,openLink,words,people} from './link.js';
 
 const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -62,7 +62,7 @@ function render(){
   const nm=coatName(P.goal);
   $('goalPic').innerHTML=horseSVG(P.goal,'Goal: '+nm,3);$('goalKind').textContent=P.healthy?'Breed a healthy':'Breed a';$('goalName').textContent=cap(nm);$('goalCode').innerHTML=P.hidden?'':goalCode();
   const s=score();
-  $('goalPar').textContent=`Par: ${pl(P.par,'generation')}, ${pl(P.parFoals,'foal')}`;
+  $('goalPar').textContent=`Par: ${pl(P.par,'generation')}`;
   $('goalPts').textContent=`Worth ${P.par*100*times()} points`+(s.best?`. Your best: ${s.best.points}`:'');
   $('stats').innerHTML=[[maxGen(),'Generation'],[G.bred,'Foals bred'],[s.tries,s.tries===1?'Try':'Tries']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
   $('bNew').hidden=ui.mode!=='endless';
@@ -121,7 +121,7 @@ function take(name,sex,chosen){
   const goal=coatName(P.goal);if(P.healthy&&name===goal)h.vet=vetIssues(g).join(', ')||'clear';
   G.herd.push(h);f.kids.push(h.id);m.kids.push(h.id);
   if(matches(g,goal,P.healthy)){
-    G.won={id:h.id,gen:h.gen};const pt=points(P,h.gen,G.bred,outbred(G.herd,h.id)),r={points:pt.total,gen:h.gen,foals:G.bred,tries:s.tries,mods:modKey().slice(1)};
+    G.won={id:h.id,gen:h.gen};const pt=points(P,h.gen,inbredFoals(G.herd,h.id),outbred(G.herd,h.id)),r={points:pt.total,gen:h.gen,foals:G.bred,tries:s.tries,mods:modKey().slice(1)};
     if(!s.best||r.points>s.best.points){s.best=r;s.fresh=1;}else s.fresh=0;
     store.set(scoreKey(),s);save();render();won();sendTree();return;
   }
@@ -131,8 +131,8 @@ function take(name,sex,chosen){
   if($('dlg').open)$('dlg').close();setTimeout(()=>{$('barMsg').textContent=said;},0);
 }
 function won(){
-  const w=H(G.won.id),s=score(),p=points(P,w.gen,G.bred,outbred(G.herd,w.id)),m=MODS.filter(x=>on(x[0]));
-  const less=[p.eg?`${50*p.eg} for ${pl(p.eg,'extra generation')}`:'',p.ef?`${Math.min(45,5*p.ef)} for ${pl(p.ef,'extra foal')}`:''].filter(Boolean).join(' and ');
+  const w=H(G.won.id),s=score(),p=points(P,w.gen,inbredFoals(G.herd,w.id),outbred(G.herd,w.id)),m=MODS.filter(x=>on(x[0]));
+  const less=[p.eg?`${50*p.eg} for ${pl(p.eg,'extra generation')}`:'',p.inbred?`${25*p.inbred} for ${pl(p.inbred,'inbred foal')}`:''].filter(Boolean).join(' and ');
   open('Goal reached',`<div class="win"><h2>You bred the goal horse</h2><p class="big">${p.total} points</p><p>${P.par*100} for the level${less?', less '+less:''}${p.bonus?`, plus ${p.bonus} for no inbreeding`:''}${m.length?', then '+m.map(x=>`×${x[2]} for ${x[1].toLowerCase()}`).join(' and '):''}.</p><p>${esc(w.name)}, generation ${w.gen}. ${pl(G.bred,'foal')}, ${s.tries===1?'1 try':s.tries+' tries'}.${s.fresh?' That is your best on this puzzle.':` Your best on this puzzle is ${s.best.points}.`}</p></div><div class="pic">${horseSVG(w.g,coatName(w.g),w.id)}</div><p id="postNote" aria-live="polite"></p><div class="row mt"><button data-act="post" id="bPost" hidden></button></div><div class="row mt"><button class="go" data-act="again">Try the same herd again</button>${ui.mode==='endless'?'<button data-act="new">New puzzle</button>':''}</div>`);
   drawPost();
 }
@@ -158,7 +158,7 @@ function rules(){open('Rules',`<ul>
 <li><b>Exact code:</b> ${P.random?'random codes is on, so you choose a foal\'s coat and sex, and its exact code falls by chance.':'choose a foal\'s coat, then its exact genetic code and sex. Nothing is left to chance.'}</li>
 <li><b>Generations:</b> a foal is one generation past its later-generation parent, and the starting herd is 0. Foals can breed at once, and you can go back to older horses.</li>
 <li><b>Levels:</b> easy, medium and hard are the fewest generations the goal takes: 2, 3 or 4.</li>
-<li><b>Points:</b> 100 for each generation of par. You lose 50 for each generation over par and 5 for each foal over, up to 45 for foals.</li>
+<li><b>Points:</b> 100 for each generation of par. You lose 50 for each generation over par and 25 for each inbred foal you use (one whose parents share an ancestor, or where one parent descends from the other) that you bred from, or that is the goal. Inbred foals you never breed from cost nothing, and how many foals you breed doesn't matter.</li>
 <li><b>No inbreeding, +50 for each generation of par:</b> when no horse comes up twice in the goal's family tree. Every puzzle has enough starting horses for it: 4 on easy, 8 on medium, 16 on hard.</li>
 ${MODS.map(([k,n,x,t])=>`<li><b>${n}, ×${x}:</b> ${t}</li>`).join('\n')}
 <li><b>Several modifiers:</b> they multiply together, up to ×12.</li>

@@ -81,9 +81,17 @@ function foalName(dam,sire,used){
 function outbred(herd,id){const seen=new Set(),walk=i=>{if(seen.has(i))return false;seen.add(i);const h=herd[i];return h.dam==null||(walk(h.dam)&&walk(h.sire));};return walk(id);}
 // Points: 100 for each generation of par, less 50 for each generation over and 5 for each foal over (45 at most),
 // plus 50 for each generation of par when there's no inbreeding, times the modifiers.
-function points(P,gen,foals,ob=false){
-  const eg=Math.max(0,gen-P.par),ef=Math.max(0,foals-P.parFoals),bonus=ob?50*P.par:0,base=Math.max(10,P.par*100-50*eg-Math.min(45,5*ef))+bonus;
-  return{base,eg,ef,bonus,total:base*times(P.mods)};
+// Inbred foals that got used: a foal whose dam and sire share an ancestor (or one descends from the other) and
+// that went on to have foals of its own, or is the goal. Inbred foals never bred from cost nothing.
+function inbredFoals(herd,goal){
+  const used=new Set([goal]);for(const h of herd)if(h.dam!=null){used.add(h.dam);used.add(h.sire);}
+  const up=new Map(),anc=i=>{if(up.has(i))return up.get(i);const h=herd[i],s=new Set();if(h.dam!=null)for(const p of[h.dam,h.sire]){s.add(p);for(const a of anc(p))s.add(a);}up.set(i,s);return s;};
+  let n=0;for(const h of herd)if(h.dam!=null&&used.has(h.id)){const x=anc(h.dam),y=anc(h.sire);if(x.has(h.sire)||y.has(h.dam)||[...x].some(a=>y.has(a)))n++;}return n;
+}
+// How many foals you breed doesn't count; each inbred foal costs 25.
+function points(P,gen,inbred,ob=false){
+  const eg=Math.max(0,gen-P.par),bonus=ob?50*P.par:0,base=Math.max(10,P.par*100-50*eg-25*inbred)+bonus;
+  return{base,eg,inbred,bonus,total:base*times(P.mods)};
 }
 
 // Plays a finished game again from its list of foals. Throws when something in it could not have happened.
@@ -107,8 +115,8 @@ function replay({level,index,mods,foals},people=[]){
     herd.push({id:herd.length,name:foalName(a.name,b.name,new Set(herd.map(h=>h.name))),g,sex,gen:1+Math.max(a.gen,b.gen),dam,sire});
   });
   const w=herd[herd.length-1];
-  return{P,herd,winner:w,goal,foals:foals.length,points:points(P,w.gen,foals.length,outbred(herd,w.id))};
+  return{P,herd,winner:w,goal,foals:foals.length,points:points(P,w.gen,inbredFoals(herd,w.id),outbred(herd,w.id))};
 }
 
-export{LEVELS,MODS,BANK,MAX_FOALS,dec,dailyIndex,times,modLetters,puzzle,names,cleanNames,nameOf,foalName,outbred,points,replay,pl,cap};
+export{LEVELS,MODS,BANK,MAX_FOALS,dec,dailyIndex,times,modLetters,puzzle,names,cleanNames,nameOf,foalName,outbred,inbredFoals,points,replay,pl,cap};
 export{LOCI,NL,geno,coatName,lostTo,vetIssues,matches,mulberry};

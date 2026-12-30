@@ -42,7 +42,7 @@ function treeSVG(game,{puzzleName}){
     +f(PAD,120,17,400,'Figtree','#d5e6c4','start',puzzleName+(mods?'. '+mods:'')+(points.bonus?'. No inbreeding':''))
     +f(W-PAD,66,50,700,'Rokkitt','#fdfef9','end',`${points.total} points`)
     +f(W-PAD,96,18,600,'Figtree','#d5e6c4','end',`${pl(winner.gen,'generation')}, par ${P.par}`)
-    +f(W-PAD,121,18,600,'Figtree','#d5e6c4','end',`${pl(game.foals,'foal')} bred, par ${P.parFoals}`);
+    +f(W-PAD,121,18,600,'Figtree','#d5e6c4','end',`${pl(game.foals,'foal')} bred`);
   return{width:W,height:H,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#e9f3d8"/>${head}${lines}${cards}</svg>`};
 }
 export{treeSVG};

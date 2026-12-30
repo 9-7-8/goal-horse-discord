@@ -89,7 +89,7 @@ function app(cfg,{discord,store,log=console.log,now=Date.now}){
       }
       const png=await treePNG(game,{puzzleName:name},cfg.assets),coat=game.goal,mods=MODS.filter(m=>P.mods.includes(m[0])).map(m=>`${m[1]} ×${m[2]}`).join(', ');
       const who=cfg.dev?'Tester':`<@${id}>`;
-      const message={content:`${who} bred the goal horse, a **${coat}**, for **${points.total} points**.\n${name}: ${pl(winner.gen,'generation')} (par ${P.par}), ${pl(foals,'foal')} (par ${P.parFoals}).${mods?' '+mods+'.':''}`,
+      const message={content:`${who} bred the goal horse, a **${coat}**, for **${points.total} points**.\n${name}: ${pl(winner.gen,'generation')} (par ${P.par}), ${pl(foals,'foal')} bred.${mods?' '+mods+'.':''}`,
         components:[{type:1,components:[{type:2,style:1,label:'Play',custom_id:'play'}]}]};
       // Today's puzzle is the same for everyone, so its picture stays covered until someone taps it.
       const file=(daily?'SPOILER_':'')+'family-tree.png',alt=`Family tree of ${winner.name}, a ${coat} ${winner.sex==='F'?'mare':'stallion'}, over ${pl(winner.gen,'generation')}.`;

@@ -685,9 +685,32 @@ function outbred(herd, id) {
   };
   return walk(id);
 }
-function points(P, gen, foals, ob = false) {
-  const eg = Math.max(0, gen - P.par), ef = Math.max(0, foals - P.parFoals), bonus = ob ? 50 * P.par : 0, base = Math.max(10, P.par * 100 - 50 * eg - Math.min(45, 5 * ef)) + bonus;
-  return { base, eg, ef, bonus, total: base * times(P.mods) };
+function inbredFoals(herd, goal) {
+  const used = /* @__PURE__ */ new Set([goal]);
+  for (const h of herd) if (h.dam != null) {
+    used.add(h.dam);
+    used.add(h.sire);
+  }
+  const up = /* @__PURE__ */ new Map(), anc = (i) => {
+    if (up.has(i)) return up.get(i);
+    const h = herd[i], s = /* @__PURE__ */ new Set();
+    if (h.dam != null) for (const p of [h.dam, h.sire]) {
+      s.add(p);
+      for (const a of anc(p)) s.add(a);
+    }
+    up.set(i, s);
+    return s;
+  };
+  let n = 0;
+  for (const h of herd) if (h.dam != null && used.has(h.id)) {
+    const x = anc(h.dam), y = anc(h.sire);
+    if (x.has(h.sire) || y.has(h.dam) || [...x].some((a) => y.has(a))) n++;
+  }
+  return n;
+}
+function points(P, gen, inbred, ob = false) {
+  const eg = Math.max(0, gen - P.par), bonus = ob ? 50 * P.par : 0, base = Math.max(10, P.par * 100 - 50 * eg - 25 * inbred) + bonus;
+  return { base, eg, inbred, bonus, total: base * times(P.mods) };
 }
 var MAX_FOALS = 5e3;
 function replay({ level, index, mods, foals }, people = []) {
@@ -714,7 +737,7 @@ function replay({ level, index, mods, foals }, people = []) {
     herd.push({ id: herd.length, name: foalName(a.name, b.name, new Set(herd.map((h) => h.name))), g, sex, gen: 1 + Math.max(a.gen, b.gen), dam, sire });
   });
   const w = herd[herd.length - 1];
-  return { P, herd, winner: w, goal, foals: foals.length, points: points(P, w.gen, foals.length, outbred(herd, w.id)) };
+  return { P, herd, winner: w, goal, foals: foals.length, points: points(P, w.gen, inbredFoals(herd, w.id), outbred(herd, w.id)) };
 }
 
 // src/server/discord.js
@@ -1497,7 +1520,7 @@ function treeSVG(game, { puzzleName }) {
   card(root);
   const mods = MODS.filter((m) => P.mods.includes(m[0])).map((m) => `${m[1]} \xD7${m[2]}`).join(", ");
   const f = (x, y, s, w, fam, fill, anchor, t) => `<text x="${x}" y="${y}" font-family="${fam}" font-weight="${w}" font-size="${s}" fill="${fill}" text-anchor="${anchor}">${esc(t)}</text>`;
-  const head = `<rect width="${W}" height="${HEAD}" fill="#1f4a30"/>` + f(PAD, 60, 46, 700, "Rokkitt", "#fdfef9", "start", `${winner.name}'s family tree`) + f(PAD, 92, 20, 600, "Figtree", "#d5e6c4", "start", `${cap(coatName(winner.g))} ${winner.sex === "F" ? "mare" : "stallion"}`) + f(PAD, 120, 17, 400, "Figtree", "#d5e6c4", "start", puzzleName + (mods ? ". " + mods : "") + (points2.bonus ? ". No inbreeding" : "")) + f(W - PAD, 66, 50, 700, "Rokkitt", "#fdfef9", "end", `${points2.total} points`) + f(W - PAD, 96, 18, 600, "Figtree", "#d5e6c4", "end", `${pl(winner.gen, "generation")}, par ${P.par}`) + f(W - PAD, 121, 18, 600, "Figtree", "#d5e6c4", "end", `${pl(game.foals, "foal")} bred, par ${P.parFoals}`);
+  const head = `<rect width="${W}" height="${HEAD}" fill="#1f4a30"/>` + f(PAD, 60, 46, 700, "Rokkitt", "#fdfef9", "start", `${winner.name}'s family tree`) + f(PAD, 92, 20, 600, "Figtree", "#d5e6c4", "start", `${cap(coatName(winner.g))} ${winner.sex === "F" ? "mare" : "stallion"}`) + f(PAD, 120, 17, 400, "Figtree", "#d5e6c4", "start", puzzleName + (mods ? ". " + mods : "") + (points2.bonus ? ". No inbreeding" : "")) + f(W - PAD, 66, 50, 700, "Rokkitt", "#fdfef9", "end", `${points2.total} points`) + f(W - PAD, 96, 18, 600, "Figtree", "#d5e6c4", "end", `${pl(winner.gen, "generation")}, par ${P.par}`) + f(W - PAD, 121, 18, 600, "Figtree", "#d5e6c4", "end", `${pl(game.foals, "foal")} bred`);
   return { width: W, height: H, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#e9f3d8"/>${head}${lines}${cards}</svg>` };
 }
 
@@ -1658,7 +1681,7 @@ function app(cfg2, { discord: discord3, store: store3, log = console.log, now = 
       const who = cfg2.dev ? "Tester" : `<@${id}>`;
       const message = {
         content: `${who} bred the goal horse, a **${coat}**, for **${points2.total} points**.
-${name}: ${pl(winner.gen, "generation")} (par ${P.par}), ${pl(foals, "foal")} (par ${P.parFoals}).${mods ? " " + mods + "." : ""}`,
+${name}: ${pl(winner.gen, "generation")} (par ${P.par}), ${pl(foals, "foal")} bred.${mods ? " " + mods + "." : ""}`,
         components: [{ type: 1, components: [{ type: 2, style: 1, label: "Play", custom_id: "play" }] }]
       };
       const file = (daily ? "SPOILER_" : "") + "family-tree.png", alt = `Family tree of ${winner.name}, a ${coat} ${winner.sex === "F" ? "mare" : "stallion"}, over ${pl(winner.gen, "generation")}.`;

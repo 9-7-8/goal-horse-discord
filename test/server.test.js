@@ -88,7 +88,7 @@ test('friends play the same daily in their own time and see each other\'s scores
     assert.deepEqual((await x.api('/api/today',{headers:me})).j.scores,{easy:[],medium:[],hard:[]});
     await x.api('/api/finish',{method:'POST',headers:me,body:body('')});await x.api('/api/finish',{method:'POST',headers:me,body:body('h')});
     await x.st.enter('800',day,'easy','222',{name:'Sam',points:150,gen:3,foals:4,mods:'',at:1});await x.st.enter('800',day,'easy','222',{name:'Sam',points:100,gen:4,foals:4,mods:'',at:2});
-    const t=(await x.api('/api/today',{headers:me})).j;assert.deepEqual(t.scores.easy.map(s=>[s.name,s.points,s.you]),[['Ix',400,true],['Sam',150,false]]);assert.ok(!JSON.stringify(t).includes('222'));
+    const t=(await x.api('/api/today',{headers:me})).j;const best=Math.max(...['','h'].map(m=>replay(body(m)).points.total));assert.deepEqual(t.scores.easy.map(s=>[s.name,s.points,s.you]),[['Ix',best,true],['Sam',150,false]]);assert.ok(!JSON.stringify(t).includes('222'));
     assert.equal((await x.api('/api/today')).status,401);
     x.world.guild='801';const other=await login(x);assert.deepEqual((await x.api('/api/today',{headers:other})).j.scores.easy,[]);
     assert.deepEqual((await store(x.data).board('800',day)).easy['222'].points,150);
