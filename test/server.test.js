@@ -185,7 +185,7 @@ test('the spot kinds (keyhole, overlay, halo) are drawn only on the spotted leop
     for(const k of['mottled','varnish','snowcap','roan','tobiano','frame','sabino','splash','manchado','grey'])for(let sd=1;sd<=6;sd++)assert.equal(kinds(pic({...bs,...LOOKS[k]},sd)),'',b+' '+k+': no spot kinds');
     for(let sd=1;sd<=6;sd++)assert.equal(kinds(pic(bs,sd)),'',b+' plain');}});
 test('tobiano and frame white stay inside their own zones, with no floating blobs',{timeout:60000},()=>{
-  const ZONE='M24 0H150C146 20 148 40 154 56L148 120H24Z';
+  const ZONE='M24 0H151C145 16 145 36 152 50C156 58 152 84 150 120H24Z';
   for(const[b,bs]of Object.entries(BASE))for(let sd=1;sd<=16;sd++){
     // tobiano: one white, its zone (all but the head) with rounded shields of colour taken out of it
     const t=pic({...bs,...LOOKS.tobiano},sd),m=t.match(/<mask id="hT">(.*?)<\/mask>/);assert.ok(m,b+' '+sd+' tobiano zone');
@@ -210,6 +210,19 @@ test('silver draws nothing on a chestnut, flaxen only on a chestnut; adult greys
     // fully grey: no roan cast, corn spots or V, no silver roots, no flaxen, the same picture whatever is under it
     const grey=pic({grey:['G3','N']},sd,true);
     for(const[b,bs]of Object.entries(BASE))for(const spec of[LOOKS.roan,LOOKS.silver,flax,{...LOOKS.roan,...LOOKS.sooty,dun:['D','d2']}])assert.equal(pic({...bs,...spec,grey:['G3','N']},sd,true),grey,b+' adult grey');}});
+test('white hairs and dapples show no repeat or grid: placed at random, in large tiles of unrelated sizes',{timeout:60000},()=>{
+  const pat=(s,k)=>{const m=s.match(new RegExp(`<pattern id="h${k}" width="([\\d.]+)" height="[\\d.]+"[^>]*>(.*?)</pattern>`));return m&&{T:+m[1],body:m[2]};};
+  // how many separate columns (or rows) the points fall in: a grid has few, scattered points many
+  const cols=(v,tol)=>{v=[...v].sort((a,b)=>a-b);let c=1;for(let i=1;i<v.length;i++)if(v[i]-v[i-1]>tol)c++;return c;};
+  const offGrid=(pts,tol,msg,share=.2)=>{for(const a of[0,1])assert.ok(cols(pts.map(q=>q[a]),tol)>=pts.length*share,msg+' off any grid');};
+  for(const[b,bs]of Object.entries(BASE))for(let sd=1;sd<=6;sd++){
+    for(const k of['roan','varnish','rabicano']){const s=pic({...bs,...LOOKS[k]},sd),t=pat(s,'t'),u=pat(s,'u');
+      assert.ok(t&&u&&Math.min(t.T,u.T)>=16&&t.T!==u.T,b+' '+k+': two hair tiles, large and of different sizes');
+      for(const p of[t,u]){const pts=[...p.body.matchAll(/M([\d.]+) ([\d.]+)l/g)].map(m=>[+m[1],+m[2]]);assert.ok(pts.length>=12);offGrid(pts,.15,b+' '+k+' hairs');}}
+    const g=pic({...bs,...LOOKS.grey},sd);if(!g.includes('id="hd"'))continue;
+    for(const k of['d','e']){const p=pat(g,k);assert.ok(p.T>=18,b+' dapple tile '+p.T);
+      const c=p.body.match(/<path d="([^"]*)"/)[1].split('Z').filter(Boolean).map(d=>{const n=nums(d),xs=n.filter((_,i)=>!(i%2)),ys=n.filter((_,i)=>i%2);return[xs.reduce((a,x)=>a+x,0)/xs.length,ys.reduce((a,y)=>a+y,0)/ys.length];});
+      assert.ok(c.length>=12,b+' dapples per tile '+c.length);offGrid(c,.5,b+' dapples',.3);}}});
 test('a blended foal name never has three consonants in a row; two-word names keep the parents\' own words',()=>{
   const N=['Thunder','Wren','Black Allan','Copano Rickey','Linden','Shadowfax','Buttermilk','Ashton','Heron','Jessica','Domino','Black Beauty','Fable','Sparkplug','Northstar','Christopher','Strider','Gwynn','Mxyzptlk','Ixora'];
   const words=new Set(N.flatMap(n=>n.split(' ')));let n=0;

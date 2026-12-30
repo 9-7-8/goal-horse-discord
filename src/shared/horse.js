@@ -18,6 +18,10 @@ const TAIL_IN='M42 57C37 66 37 80 37 92C36 104 29 112 20 114C25 104 28 92 29 80C
 const STRANDS='M41 55C33 64 31 80 30 94C29 104 25 110 21 113M37 54C30 62 28 76 27 90M150 10C142 14 136 22 130 31C124 39 116 46 109 50M146 19C140 27 134 37 127 45';
 // Where roan's white hairs go: the body, the neck, the tops of the legs (never below the knees and hocks) and a touch on
 // the cheek; the rest of the head stays coloured. [cx, cy, rx, ry] before each horse's own jitter.
+// Tobiano's zone: everything but the head, its edge following the back of the jaw and the throat in one curve
+const TOBZ='M24 0H151C145 16 145 36 152 50C156 58 152 84 150 120H24Z';
+// tile sizes for the white-hair texture and the dapples, unrelated to each other so no repeat lines up
+const TICK=[25,17],DAP=[29,19];
 const ROAN=[[88,72,56,32],[52,70,20,22],[132,42,14,24],[48,96,8,10],[138,96,8,10],[162,42,6,5]];
 // The leopard complex's patchy roaning: zones its uneven patches fall in
 const VZ=[[92,70,40,22],[56,64,18,18],[130,46,14,22],[96,56,40,10]];
@@ -192,19 +196,24 @@ function horseSVG(g,label,seed=0,adult=false){
   if(L.br)inner+=`<g fill="none" stroke="${mix(b,'#000000',.4)}" stroke-width="2.2" opacity=".55" stroke-linecap="round">${[48,58,68,78,88,98,108,118,128,138].map((x,i)=>`<path d="M${x} ${48+i%3} C${x-4+i%2*8} 62 ${x+5} 72 ${x-2} ${90-i%2*6}"/>`).join('')}</g>`;
   // White hairs mixed in (roan, rabicano, the leopard complex's roaning): one shared texture of short hairs lying with
   // the coat, its density the horse's own.
-  let tick=null;const ticks=dense=>{if(!tick){const R=S(19),z=n1(12-dense*4);let d='';tick=id+'t';
-      for(let i=0;i<22;i++)d+=`M${n1(R()*z)} ${n1(R()*z)}l.3 1.1`;
-      defs.push(`<pattern id="${tick}" width="${z}" height="${z}" patternUnits="userSpaceOnUse" patternTransform="rotate(${-12-seed%9})"><path d="${d}" stroke="${W}" stroke-width=".45" stroke-linecap="round"/></pattern>`);}return `url(#${tick})`;};
+  // Two layers of unrelated sizes, each hair placed at random and leaning a little its own way, so no repeat or grid
+  // shows; the layout is the horse's own.
+  let tick=null;const ticks=dense=>{if(!tick){const R=S(19),z=12-dense*4,rot=-12-seed%9;tick=[];
+      for(const[k,T,a]of[['t',TICK[0],rot],['u',TICK[1],rot+7]]){let d='';for(let i=0,n=Math.round(8*T*T/z/z);i<n;i++){const v=R();d+=`M${n1(R()*T)} ${n1(R()*T)}l${v<.33?'.2 1.2':v<.66?'.3 1.1':'.45 1'}`;}
+        defs.push(`<pattern id="${id+k}" width="${T}" height="${T}" patternUnits="userSpaceOnUse" patternTransform="rotate(${a}) translate(${n1(R()*T)} ${n1(R()*T)})"><path d="${d}" stroke="${W}" stroke-width=".45" stroke-linecap="round"/></pattern>`);tick.push(`url(#${id+k})`);}}return tick;};
+  const tickPaths=(d,dense,extra='')=>ticks(dense).map(f=>`<path d="${d}" fill="${f}"${extra}/>`).join('');
   // the area mixed-in white hairs cover, fading out at its edges: [cx, cy, rx, ry] ellipses
   let nm=0;const fade=(els,fill,o=1)=>{const k=id+'m'+(nm++);defs.push(`<mask id="${k}">${els.map(([x,y,rx,ry])=>`<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="${sf('#ffffff',1)}"/>`).join('')}</mask>`);
-    return `<path d="M24 0H192V142H24Z" fill="${fill}" mask="url(#${k})"${o<1?` opacity="${n1(o)}"`:''}/>`;};
+    return [].concat(fill).map(f=>`<path d="M24 0H192V142H24Z" fill="${f}" mask="url(#${k})"${o<1?` opacity="${n1(o)}"`:''}/>`).join('');};
   // Roan: white hairs mixed through the body and neck, a touch on the cheek; the rest of the head, the legs below the knees
   // and hocks, the mane and tail stay coloured (the data). How thick is the horse's own, a little uneven. White over red
   // reads pink, over black blue, both on a seal bay. Laid over dun stripes and sooty, under every pinto white. A heavy roan
   // keeps a dark inverted V on the upper legs, and now and then solid "corn spots" are left on the flank.
-  if(L.ro){const R=S(8),d=R(),dk=L.sh==='dark'||L.sh==='darkest',cast=L.base===2?'#e2e8f3':L.base===1&&dk?'#eee4ec':'#f7e3df';
+  if(L.ro){const R=S(8),d=R(),dk=L.sh==='dark'||L.sh==='darkest',cast=L.base===2||dk?'#e2e8f3':'#f7e3df';
     const area=ROAN.map(([x,y,rx,ry])=>[x+(R()-.5)*6,y+(R()-.5)*4,rx*(.85+R()*.2),ry*(.85+R()*.2)]);
-    inner+=fade(area,cast,.2+d*.22)+fade(area,ticks(d));
+    inner+=fade(area,cast,(L.base===2||dk?.3:.2)+d*.22)+fade(area,ticks(d));
+    // a seal bay's tan soft points (flank, elbow, belly) read pink under the white
+    if(dk)inner+=fade([[64,82,15,11],[124,86,10,8],[96,90,26,7]],'#f3d2d2',.35+d*.2);
     if(d>.6)inner+=`<path d="M42 93L48 104L54 93M132 93L138 104L144 93" fill="none" stroke="${p}" stroke-width="3" opacity=".5" stroke-linejoin="round"/>`;
     if(R()<.25)inner+=scatter(R,2+Math.floor(R()*3),[[70,74,14,10,1]],6).map(([x,y])=>blob(x,y,3+R()*2.5,2.5+R()*2,b,.85)).join('');}
   // rabicano: ticking from the flank and tail dock forward; the strong one has broken rib bars
@@ -215,11 +224,12 @@ function horseSVG(g,label,seed=0,adult=false){
   // over the hindquarters, smaller and broken toward the shoulder, the belly and the legs.
   if(st){const RG=S(11),light=mix(b,'#ffffff',.45),dark=mix(b,'#3a3d48',.35),dap=st===1?(RG()<.5?.25:0):st<.3?.25:st<.75?.7:.4;
     inner+=blob(166,30,22,19,mix(b,'#ffffff',.3),Math.min(.8,st*1.1));
-    if(dap){const tile=(k,z,jag)=>{const c=z/3,star=(cx,cy)=>poly(ring(RG,cx,cy,c*.36,c*.33,8,jag,RG()));let d='';
-        for(let i=0;i<3;i++)for(let j=0;j<3;j++)d+=star((i+.5+(RG()-.5)*.3)*c,(j+.5+(RG()-.5)*.3)*c);
-        defs.push(`<pattern id="${id}${k}" width="${z}" height="${z}" patternUnits="userSpaceOnUse" patternTransform="rotate(${n1(RG()*40)})"><rect width="${z}" height="${z}" fill="${dark}" opacity=".3"/><path d="${d}" fill="${light}"/></pattern>`);return `url(#${id}${k})`;};
-      const z=14+RG()*6;
-      inner+=fade([[58,66,22,20],[84,68,18,17]],tile('d',n1(z*1.1),.2),dap)+fade([[112,72,20,15],[130,64,12,16],[94,90,28,7],[62,90,12,8]],tile('e',n1(z*.6),.8),dap*.85);}}
+    // each tile holds dapples scattered at random (no two too close, none on a grid), each a light star with a soft rim
+    if(dap){const tile=(k,T,r,jag)=>{let d='';const w=(x,y)=>[[x,y,T/2,T/2,1]];
+        for(const[x,y]of scatter(RG,Math.round(T*T/(r*r*9)),w(T/2,T/2),r*2.3))d+=poly(ring(RG,x,y,r*(.8+RG()*.4),r*(.7+RG()*.35),7,jag,RG()*3));
+        defs.push(`<pattern id="${id}${k}" width="${T}" height="${T}" patternUnits="userSpaceOnUse" patternTransform="rotate(${n1(RG()*40)})"><rect width="${T}" height="${T}" fill="${dark}" opacity=".22"/><path d="${d}" fill="${light}" stroke="${light}" stroke-width="${n1(r*.7)}" stroke-opacity=".35" stroke-linejoin="round"/></pattern>`);return `url(#${id}${k})`;};
+      const r=1.9+RG()*.6;
+      inner+=fade([[58,66,22,20],[84,68,18,17]],tile('d',DAP[0],r,.25),dap)+fade([[112,72,20,15],[130,64,12,16],[94,90,28,7],[62,90,12,8]],tile('e',DAP[1],r*.62,.8),dap*.85);}}
   // ---- white patterns ----
   // The round dark spots of the leopard complex: their edges radiate unevenly from the middle, the hairs lying with the
   // coat, by a different amount on each spot. Three shapes per horse, reused for every spot.
@@ -279,10 +289,10 @@ function horseSVG(g,label,seed=0,adult=false){
   if(sbE>=.12){const R=S(15);
     if(sbE>=.92){inner+=`<path d="M24 0H192V142H24Z" fill="${W}"/>`;
       let rem='';for(const[x,y,rx,ry]of[[152,14,5,6],[100,62,9,6],[150,40,4,5],[70,64,8,6]])if(R()<(sbE>=.96?.4:.75))rem+=poly(ring(R,x+(R()-.5)*8,y+(R()-.5)*6,rx,ry,11,.6));
-      if(rem)inner+=`<path d="${rem}" fill="${b}"/><path d="${rem}" fill="${ticks(.6)}"/>`;
+      if(rem)inner+=`<path d="${rem}" fill="${b}"/>`+tickPaths(rem,.6);
       if(K==='almost-white')inner+=`<path d="M24 0H192V106H24Z" fill="${b}" opacity=".12"/>`;} // coloured hairs scattered through the body and head
     else{const y0=100-sbE*58,pts=[[34,110]];for(let x=34;x<=150;x+=5)pts.push([x,y0+((x-95)/55)**2*(30-sbE*12)+(R()-.5)*7-(R()<.2?5+R()*7:0)]);pts.push([150,110]);
-      inner+=`<path d="${poly(pts)}" fill="${W}"/><path d="${poly(pts.map(([x,y],i)=>[x,i&&i<pts.length-1?y-7:y]))}" fill="${ticks(.5)}" opacity=".8"/>`;
+      inner+=`<path d="${poly(pts)}" fill="${W}"/>`+tickPaths(poly(pts.map(([x,y],i)=>[x,i&&i<pts.length-1?y-7:y])),.5,' opacity=".8"');
       if(sbE>.6)inner+=`<path d="${poly(ring(R,140,60,8,12,12,.6))}${poly(ring(R,72,64,10,8,12,.6))}" fill="${W}"/>`;}}
   // splash: white rising from below with a clean edge, all white at the very top of the range
   if(spE>=.15){const y0=lerp(140,56,spE);if(spE>=.95)inner+=`<path d="M24 0H192V142H24Z" fill="${W}"/>`;
@@ -294,15 +304,21 @@ function horseSVG(g,label,seed=0,adult=false){
   // Drawn as its zone (everything but the head) with rounded shields of colour left in it, so the white is never a floating
   // blob: it crosses the topline at one to three places (the withers most often first) and rises from the legs, its edges
   // concave and pointed where two shields meet, and it spreads down and across as the shields shrink.
-  if(L.to){const R=RT,lo=1-toE,cand=[116+R()*6,80+R()*10,40+R()*4],nC=toE<.3?1:toE<.6?2:3;
-    const cr=(R()<.65?cand:[cand[1],cand[0],cand[2]]).slice(0,nC).sort((a,b)=>a-b),edges=[24,...cr];if(cr[cr.length-1]<110)edges.push(126);
-    let sh='';const bot=lerp(96,118,lo),top=lerp(56,30,lo),cy=(bot+top)/2,ry=(bot-top)/2;
-    for(let i=0;i<edges.length-1;i++){const x0=edges[i],x1=edges[i+1],rx=(x1-x0)/2+9-toE*14;if(rx>5)sh+=smooth(ring(R,(x0+x1)/2+(R()-.5)*3,cy,rx,ry,12,.1).map(([x,y])=>{const c=(x0+x1)/2,u=(x-c)/rx,v=(y-cy)/ry,f=Math.pow(Math.abs(u)**2.4+Math.abs(v)**2.4,-1/2.4)*Math.hypot(u,v)||1;return[c+(x-c)*f,cy+(y-cy)*f];}));}
-    // the neck and chest: a shield along the neck that shrinks toward the throat as the white spreads
-    const nx=lerp(150,cr[cr.length-1]>=110?cr[cr.length-1]+16:136,Math.min(1,lo*1.3));
-    if(lo>.12)sh+=smooth(ring(R,nx+2,lerp(30,52,(150-nx)/34),16+lo*22,10+lo*16,10,.12,-.85));
-    if(lo>.25)sh+=smooth(ring(R,138,72,10+lo*8,14+lo*14,10,.12));
-    defs.push(`<mask id="${id}T"><path d="M24 0H150C146 20 148 40 154 56L148 120H24Z" fill="#fff"/><path d="${sh}" fill="#000"/></mask>`);
+  if(L.to){const R=RT,cand=[116+R()*6,80+R()*10,40+R()*4],nC=toE<.3?1:toE<.6?2:3,lo=1-toE;
+    const cr=(R()<.65?cand:[cand[1],cand[0],cand[2]]).slice(0,nC).sort((a,b)=>a-b),edges=[22,...cr];if(cr[cr.length-1]<110)edges.push(128);
+    // The colour left between the crossings: each part a cluster of overlapping rounds of its own sizes, so its edge is
+    // rounded and the white between two parts comes to a point. As the white spreads they shrink and pull apart.
+    const disc=(x,y,r)=>`M${n1(x-r)} ${n1(y)}a${n1(r)} ${n1(r)} 0 1 0 ${n1(2*r)} 0a${n1(r)} ${n1(r)} 0 1 0 ${n1(-2*r)} 0`;let sh='';
+    for(let i=0;i<edges.length-1;i++){const x0=edges[i],x1=edges[i+1],n=Math.max(1,Math.round((x1-x0)/26)),half=(x1-x0)/n/2;
+      for(let k=0;k<n;k++){const cx=x0+half*(2*k+1),r=half+lerp(1,18,lo)-toE*6+R()*4;if(r<5)continue;
+        sh+=disc(cx+(R()-.5)*4,lerp(70,74,lo)+(R()-.5)*8,r);
+        // a smaller round or two at the top or bottom of the part, so no two parts share a shape
+        for(let m=R()<.6?2:1;m--;){const t=R()<.5?-1:1;sh+=disc(cx+(R()-.5)*half,72+t*(r*.55+R()*4),r*(.45+R()*.25));}}}
+    // the neck and chest: rounds down the neck from the throat, fewer as the white climbs it; the head is never white
+    const nk=[[146,24],[139,36],[131,48],[124,58]],keep=Math.round(lo*1.25*nk.length+(cr[cr.length-1]<110?2:0));
+    for(let k=0;k<Math.min(nk.length,keep);k++)sh+=disc(nk[k][0]+(R()-.5)*3,nk[k][1]+(R()-.5)*3,9+lo*7+R()*3);
+    if(lo>.3)sh+=disc(140+(R()-.5)*4,76,8+lo*10);
+    defs.push(`<mask id="${id}T"><path d="${TOBZ}" fill="#fff"/><path d="${sh}" fill="#000"/></mask>`);
     inner+=`<path d="M24 0H192V142H24Z" fill="${W}" mask="url(#${id}T)"/>`;
     maneW=toE>.72||cr[cr.length-1]>=110&&toE>.25;
     // the odd "ink spot" of colour inside the white, which goes with tobiano without being explained by it
@@ -351,7 +367,7 @@ function horseSVG(g,label,seed=0,adult=false){
   +`<path d="${TAIL}" fill="${mix(mn,b,.14)}"/>${L.zr?`<path d="M43 52C36 56 33 64 33 76" fill="none" stroke="${L.zr}" stroke-width="3.5" opacity=".5"/>`:''}${tailW}`
   +`<path d="${LEGS[2]}${LEGS[3]}" fill="url(#${id}a)"/><path d="${BODY}" fill="${b}"/>`
   +`<g clip-path="url(#${id}c)">${inner}</g><g clip-path="url(#${id}l)">${legW[2]}${legW[3]}${legSpots}</g>`
-  +`<path d="${HOOF[2]}" fill="${hoof[2]}"/><path d="${HOOF[3]}" fill="${hoof[3]}"/>${stripes}<path d="${MANE}${LOCK}" fill="${mn}"/>${L.zr?`<path d="M152 9C143 10 136 15 130 24C123 35 114 45 106 50" fill="none" stroke="${L.zr}" stroke-width="2.6" opacity=".55"/>`:''}${maneWhite}${strands}`
+  +`<path d="${HOOF[2]}" fill="${hoof[2]}"/><path d="${HOOF[3]}" fill="${hoof[3]}"/>${stripes}<path d="${MANE}${LOCK}" fill="${mn}"/>${L.zr?`<path d="M152 9C143 10 136 15 130 24C123 35 114 45 106 50" fill="none" stroke="${L.zr}" stroke-width="2.6" opacity=".55"/>`:''}${strands}${maneWhite}`
   +`<path d="M152 53C156 47 155 40 151 35" fill="none" stroke="${shade}" stroke-width="1.5" opacity=".5"/>${eye}<circle cx="163.5" cy="27" r="2.5" fill="${iris}"/><circle cx="164.2" cy="26.2" r=".8" fill="#fff"/><ellipse cx="181" cy="47" rx="1.6" ry="1.1" fill="#2a1d1a" opacity=".7"/></svg>`;
 }
 
