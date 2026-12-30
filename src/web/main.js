@@ -42,9 +42,17 @@ function related(a,b){const x=ancestors(a),y=ancestors(b);if(x.has(b)||y.has(a))
 function seg(el,items,cur,fn){$(el).innerHTML=items.map(([v,t])=>`<button data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join('');$(el).querySelectorAll('button').forEach(b=>b.onclick=()=>fn(b.dataset.v));}
 // The code as breeders write it. Genes with only plain copies are left out, except extension and agouti.
 // sets: for each gene, the pairs still possible.
-function code(sets){
-  return P.active.map(l=>{const v=sets[l],L=LOCI[l],some=v.filter(p=>L.always||!isPlain(l,p));if(!some.length)return'';
-    return `<span${l>=COAT?' class="bad"':''}>${some.map(p=>geno(l,p)).join(' or ')}${!L.always&&v.some(p=>isPlain(l,p))?' or clear':''}</span>`;}).join('');}
+// need: colour green each choice that matches the goal at a gene the goal pins down (never with hidden genetics).
+const pk=p=>p.slice().sort((a,b)=>a-b).join();
+function needs(){if(P.hidden)return null;const nm=coatName(P.goal);
+  return LOCI.map((L,l)=>{if(l>=COAT||!P.active.includes(l))return null;if(L.x)return new Set([pk(P.goal[l])]);
+    const al=[...new Set(P.pool.flatMap(h=>h.g[l]).concat(P.goal[l]))].filter(i=>i>=0).sort((a,b)=>a-b),ok=new Set();
+    for(const i of al)for(const j of al)if(i<=j){const g=P.goal.slice();g[l]=[i,j];if(!info(l,[i,j]).lost&&coatName(g)===nm)ok.add(pk([i,j]));}
+    return ok.size&&ok.size<al.length*(al.length+1)/2?ok:null;});}
+const nd=(N,l,p,t)=>N&&N[l]&&N[l].has(pk(p))?`<b class="need">${t}</b>`:t;
+function code(sets,need=false){const N=need&&needs();
+  return P.active.map(l=>{const v=sets[l],L=LOCI[l],some=v.filter(p=>L.always||!isPlain(l,p));if(!some.length)return'';const plain=v.find(p=>isPlain(l,p));
+    return `<span${l>=COAT?' class="bad"':''}>${some.map(p=>nd(N,l,p,geno(l,p))).join(' or ')}${!L.always&&plain?' or '+nd(N,l,plain,'clear'):''}</span>`;}).join('');}
 const hidden=h=>P.hidden&&(P.random||!h.gen);
 const codeOf=g=>`<div class="code">${code(g.map(p=>[p]))}</div>`;
 // The goal's code: at each gene, the pairs (of the copies in this puzzle) that keep the goal's coat, the other genes as they are.
@@ -64,7 +72,11 @@ const matesText=h=>{const m=mates(h).map(i=>esc(H(i).name));return m.length>3?m.
 const pairNote=h=>{const o=pick[h.sex==='F'?'M':'F'];return o!=null&&o!==h.id&&mates(h).includes(o)?`Already bred with ${esc(H(o).name)}`:'';};
 function card(h,small){const on=pick[h.sex]===h.id,mare=h.sex==='F';
   return `<article class="card${on&&!small?' on':''}"><button class="see" data-see="${h.id}" aria-label="Open ${esc(h.name)}, ${seen(h)} ${mare?'mare':'stallion'}">${draw(h,seen(h))}<div class="t"><b>${esc(h.name)}</b> <i>${mare?'mare':'stallion'}</i><div class="c">${cap(seen(h))}</div>${h.dam!=null?`<div class="m">Foal of ${esc(H(h.dam).name)} × ${esc(H(h.sire).name)}</div>`:''}<div class="m">${h.kids.length?pl(h.kids.length,'foal')+' with '+matesText(h):'No foals yet'}</div><div class="k pw" data-pw="${h.id}">${pairNote(h)}</div>${hidden(h)?'':codeOf(h.g)}${h.vet&&h.vet!=='clear'?`<div class="k">Right color, not healthy</div>`:''}${h.note?`<div class="m">Note: ${esc(h.note.slice(0,40))}${h.note.length>40?'…':''}</div>`:''}</div></button>${G.won?'':`<button class="pick" data-pick="${h.id}" aria-pressed="${on}">${on?'Picked':'Pick'}</button>`}</article>`;}
+// Settings come first: the horses stay out of sight until you press Start, so hidden genetics means something.
+let setting=true;
 function render(){
+  $('game').classList.toggle('setting',setting);
+  $('sum').textContent=[ui.mode==='daily'?'Daily':'Endless',LEVELS[ui.level][0],...MODS.filter(m=>on(m[0])&&(m[0]!=='a'||on('h'))).map(m=>m[1])].join(' · ')+(times()>1?` (×${times()})`:'');
   seg('mode',[['daily','Daily'],['endless','Endless']],ui.mode,v=>{ui.mode=v;saveUi();load();});
   seg('level',Object.entries(LEVELS).map(([k,[n,g]])=>[k,n+'<small>'+g+' generations</small>']),ui.level,v=>{ui.level=v;saveUi();load();});
   seg('view',[['cards','Herd'],['tree','Family tree']],ui.view||'cards',v=>{ui.view=v;saveUi();render();});
@@ -119,7 +131,7 @@ const fits=sex=>{const g=forSex(made.g,sex);return canCome(H(pick.F).g,H(pick.M)
 function drawCode(){
   const f=H(pick.F),m=H(pick.M),open3=P.active.filter(l=>made.sets[l].length>1),now=coatName(made.g),same=(p,q)=>p[0]===q[0]&&p[1]===q[1];
   const say=lostTo(made.g)?`This code would be lost to ${lostTo(made.g)}.`:now!==made.name?`This code gives a ${now} foal. Change a gene to get back to ${made.name}.`:'';
-  open('Choose its code',`<div class="pic">${horseSVG(made.g,now,f.id+m.id)}</div><p><b>${cap(made.name)}</b> foal of ${esc(f.name)} and ${esc(m.name)}</p>${codeOf(made.g)}${say?`<p class="lost">${esc(say)}</p>`:''}<div class="gap"></div>${open3.map(l=>`<fieldset><legend>${LOCI[l].name}</legend><div class="opts">${made.sets[l].map(p=>`<button data-gene="${l}" data-count="${p.join()}" aria-pressed="${same(made.g[l],p)}">${geno(l,p)}</button>`).join('')}</div></fieldset>`).join('')}<div class="add"><button class="go" data-add="F"${fits('F')?'':' disabled'}>Add mare</button><button class="go" data-add="M"${fits('M')?'':' disabled'}>Add stallion</button></div><button data-act="back">Back to all foals</button>`,true);}
+  open('Choose its code',`<div class="pic">${horseSVG(made.g,now,f.id+m.id)}</div><p><b>${cap(made.name)}</b> foal of ${esc(f.name)} and ${esc(m.name)}</p><div class="code">${code(made.g.map(p=>[p]),true)}</div>${say?`<p class="lost">${esc(say)}</p>`:''}<div class="gap"></div>${open3.map(l=>`<fieldset><legend>${LOCI[l].name}</legend><div class="opts">${made.sets[l].map(p=>`<button data-gene="${l}" data-count="${p.join()}" aria-pressed="${same(made.g[l],p)}"${(needs()||[])[l]?.has(pk(p))?' class="need"':''}>${geno(l,p)}</button>`).join('')}</div></fieldset>`).join('')}<div class="add"><button class="go" data-add="F"${fits('F')?'':' disabled'}>Add mare</button><button class="go" data-add="M"${fits('M')?'':' disabled'}>Add stallion</button></div><button data-act="back">Back to all foals</button>`,true);}
 // The goal foal in one tap: its sex doesn't matter, and without random codes it gets a code that wins
 // (no lethal copies, and healthy when the goal must be). With random codes, chance still decides.
 function winFoal(name){
@@ -138,7 +150,7 @@ function choose(note,top){ // every foal this pair can have
   const mine=G.herd.filter(h=>h.dam===f.id&&h.sire===m.id);
   let s=`<p>Pick any foal, as often as you like. Each will be generation ${1+Math.max(f.gen,m.gen)}. ${!P.random?'Where a code says “or”, you choose which.':P.hidden?'You choose its coat and sex, and the rest falls by chance.':'You choose its coat and sex. Where a code says “or”, chance decides.'}</p>`;
   if(o.lost.length)s+=`<p class="lost">Some foals from this pair would be lost to ${o.lost.map(low).join(' and ')}. Those can't be picked.</p>`;
-  s+=`<div class="herd">${list.map(c=>{const got=mine.filter(h=>coatName(h.g)===c.name),no=x=>c[x].p>0?'':' disabled title="Only '+(x==='F'?'colts':'fillies')+' can have this coat"';return `<article class="card${c.name===goal?' hit':''}">${horseSVG(plainFoal(o,c.name,c.F.p?'F':'M',false),c.name,f.id+m.id)}<div class="t grow"><div class="c">${cap(c.name)}</div>${P.random&&P.hidden?'':`<div class="code">${code(foalSets(o,c))}</div>`}${c.name===goal?`<div class="k">${P.healthy?'The goal color':'The goal horse'}</div>`:''}${got.length?`<div class="m">Picked: ${got.map(h=>esc(h.name)+(h.vet&&h.vet!=='clear'?' ('+esc(h.vet)+')':'')).join(', ')}</div>`:''}</div>${c.name===goal?`<button class="go pick" data-win="${esc(c.name)}">Breed the goal foal</button>`:P.random||exact(foalSets(o,c))?`<div class="two"><button data-foal="${esc(c.name)}" data-sex="F" aria-label="Pick a ${esc(c.name)} mare"${no('F')}>Mare</button><button data-foal="${esc(c.name)}" data-sex="M" aria-label="Pick a ${esc(c.name)} stallion"${no('M')}>Stallion</button></div>`:`<button class="pick" data-coat="${esc(c.name)}">Choose code</button>`}</article>`;}).join('')}</div>`;
+  s+=`<div class="herd">${list.map(c=>{const got=mine.filter(h=>coatName(h.g)===c.name),no=x=>c[x].p>0?'':' disabled title="Only '+(x==='F'?'colts':'fillies')+' can have this coat"';return `<article class="card${c.name===goal?' hit':''}">${horseSVG(plainFoal(o,c.name,c.F.p?'F':'M',false),c.name,f.id+m.id)}<div class="t grow"><div class="c">${cap(c.name)}</div>${P.random&&P.hidden?'':`<div class="code">${code(foalSets(o,c),true)}</div>`}${c.name===goal?`<div class="k">${P.healthy?'The goal color':'The goal horse'}</div>`:''}${got.length?`<div class="m">Picked: ${got.map(h=>esc(h.name)+(h.vet&&h.vet!=='clear'?' ('+esc(h.vet)+')':'')).join(', ')}</div>`:''}</div>${c.name===goal?`<button class="go pick" data-win="${esc(c.name)}">Breed the goal foal</button>`:P.random||exact(foalSets(o,c))?`<div class="two"><button data-foal="${esc(c.name)}" data-sex="F" aria-label="Pick a ${esc(c.name)} mare"${no('F')}>Mare</button><button data-foal="${esc(c.name)}" data-sex="M" aria-label="Pick a ${esc(c.name)} stallion"${no('M')}>Stallion</button></div>`:`<button class="pick" data-coat="${esc(c.name)}">Choose code</button>`}</article>`;}).join('')}</div>`;
   open(`${f.name} × ${m.name}`,s,true);$('dlgNote').textContent=note||'';$('dlg').scrollTop=keep;
 }
 function take(name,sex,chosen){
@@ -217,7 +229,7 @@ $('bSee').onclick=()=>G.won?won():choose();$('bRules').onclick=rules;$('bClose')
 $('dlg').addEventListener('close',()=>render());
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close();});
 let armed=0;$('bAgain').onclick=e=>{if(G.bred&&!G.won&&Date.now()-armed>4000){armed=Date.now();e.target.textContent='Tap again to start over';setTimeout(()=>{$('bAgain').textContent='Start over'},4000);return;}armed=0;$('bAgain').textContent='Start over';again();};
-$('bNew').onclick=another;$('bHidden').onclick=()=>{showHidden=!showHidden;render();};
+$('bNew').onclick=another;$('bStart').onclick=()=>{setting=false;render();scrollTo(0,0);};$('bSettings').onclick=()=>{setting=true;render();scrollTo(0,0);};$('bHidden').onclick=()=>{showHidden=!showHidden;render();};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ui.mode==='daily'&&onDay!==today()&&!$('dlg').open)load();else if(!document.hidden&&G)getScores();});
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="http"]');if(a){e.preventDefault();openLink(a.href);}});
 
@@ -259,7 +271,7 @@ async function start(){
   $('gate').hidden=false;$('game').hidden=true;$('gateBtn').hidden=true;$('gateMsg').textContent='Opening the stable…';
   try{await connect(note=>{$('saveNote').hidden=!note;});}
   catch(e){$('gateMsg').textContent=e.say||'The game couldn\'t start. Try again in a moment.';$('gateBtn').hidden=!!e.final;if(!e.say)console.error(e);return;}
-  Object.assign(ui,store.get('ui')||{});if(!Object.hasOwn(LEVELS,ui.level))ui.level='medium'; /* a level that's gone (hard) */$('gate').hidden=true;$('game').hidden=false;load();
+  Object.assign(ui,store.get('ui')||{});if(!Object.hasOwn(LEVELS,ui.level))ui.level='medium'; /* a level that's gone (hard) */$('gate').hidden=true;$('game').hidden=false;load();if(G.bred&&!G.won){setting=false;render();} /* a game under way opens straight to it */
 }
 $('gateBtn').onclick=start;
 start();

@@ -8,7 +8,8 @@
 <p id="saveNote" role="status" hidden>Your last moves aren't saved yet. Trying again.</p>
 <div id="game" hidden>
 <header><div class="wrap"><h1>Steedle</h1><button id="bRules">Rules</button></div></header>
-<div class="wrap"><div class="seg" id="mode"></div><div class="seg" id="level"></div><div class="mods" id="mods" role="group" aria-label="Score modifiers"></div></div>
+<div class="wrap" id="setup"><h2>Set up your game</h2><p class="hint">Choose these before you see the horses.</p><div class="seg" id="mode"></div><div class="seg" id="level"></div><div class="mods" id="mods" role="group" aria-label="Score modifiers"></div><button class="go wide" id="bStart">Start</button></div>
+<div class="wrap sum" id="sumRow"><p id="sum"></p><button id="bSettings">Settings</button></div>
 <section class="scene" aria-label="Steedle"><svg class="hills" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60C70 20 150 30 220 56S350 40 400 22V160H0Z" fill="#8fb98a"/><path d="M0 92C90 60 190 96 280 78S380 74 400 70V160H0Z" fill="#6ba161"/><path d="M0 122C120 96 260 124 400 104V160H0Z" fill="#4c8549"/></svg>
 <div class="wrap"><div class="horse" id="goalPic"></div><div class="plate"><p id="goalKind"></p><h2 id="goalName"></h2><div class="code" id="goalCode"></div><p id="goalPar"></p><p id="goalPts"></p></div></div></section>
 <div class="wrap"><div class="stats" id="stats"></div>
