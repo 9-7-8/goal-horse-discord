@@ -7,7 +7,7 @@ const foalSets=(o,c)=>allSets(o,c).map((v,l)=>l<COAT||P.random?v:v.filter(p=>isP
 const seen=h=>seenName(h.g,P.adult),draw=(h,label)=>horseSVG(h.g,label,h.id,P.adult);
 import {horseSVG} from '../shared/horse.js';
 import {treeSVG} from '../shared/tree.js';
-import {BANK,LEVELS,MODS,dailyIndex,puzzle,points,outbred,inbredFoals,times as worth,nameOf,foalName,pl,cap} from '../shared/puzzle.js';
+import {BANK,LEVELS,MODS,NEEDS,dailyIndex,puzzle,points,outbred,inbredFoals,times as worth,nameOf,foalName,pl,cap} from '../shared/puzzle.js';
 import {store,today,connect,finish,scoresToday,openLink,words,people} from './link.js';
 
 const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -18,7 +18,7 @@ const saveUi=()=>store.set('ui',ui);
 let onDay=0; // the day the open puzzle belongs to, so a game that runs past midnight stays the same game
 function curIndex(){const L=ui.level;if(ui.mode==='daily')return dailyIndex(L,onDay);
   if(ui.endless[L]==null){ui.endless[L]=Math.floor(Math.random()*BANK[L].length);saveUi();}return ui.endless[L]%BANK[L].length;}
-const key=()=>ui.level+'.'+curIndex(), on=m=>!!ui.mods[m], modKey=()=>'.'+MODS.map(m=>on(m[0])&&(m[0]!=='a'||on('h'))?m[0]:'').join(''), times=()=>worth(modKey().slice(1)), scoreKey=()=>'score.'+key();
+const key=()=>ui.level+'.'+curIndex(), on=m=>!!ui.mods[m], live=k=>on(k)&&(!NEEDS[k]||on(NEEDS[k])), modKey=()=>'.'+MODS.map(m=>live(m[0])?m[0]:'').join(''), times=()=>worth(modKey().slice(1)), scoreKey=()=>'score.'+key();
 let P=null;
 const know=()=>store.get('know.'+key())||{notes:{}};          // kept for the starting herd across tries
 function fresh(){
@@ -49,7 +49,11 @@ function needs(){if(P.hidden)return null;const nm=coatName(P.goal);
     const al=[...new Set(P.pool.flatMap(h=>h.g[l]).concat(P.goal[l]))].filter(i=>i>=0).sort((a,b)=>a-b),ok=new Set();
     for(const i of al)for(const j of al)if(i<=j){const g=P.goal.slice();g[l]=[i,j];if(!info(l,[i,j]).lost&&coatName(g)===nm)ok.add(pk([i,j]));}
     return ok.size&&ok.size<al.length*(al.length+1)/2?ok:null;});}
-const nd=(N,l,p,t)=>N&&N[l]&&N[l].has(pk(p))?`<b class="need">${t}</b>`:t;
+// half: alleles every winning pair has (the goal needs them) shown yellow when the pair as a whole is wrong.
+const wants=(N,l)=>{const ok=N&&N[l];if(!ok)return new Set();const ps=[...ok].map(k=>k.split(',').map(Number));return new Set(ps[0].filter(a=>ps.every(q=>q.includes(a))));};
+const nd=(N,l,p,t)=>{if(!N||!N[l])return t;if(N[l].has(pk(p)))return `<b class="need">${t}</b>`;if(t==='clear')return t;
+  const w=wants(N,l);if(!p.some(a=>w.has(a)))return t;return p.map(a=>{const x=a<0?'Y':LOCI[l].al[a];return w.has(a)?`<b class="half">${x}</b>`:x;}).join('/');};
+const tone=(N,l,p)=>!N||!N[l]?'':N[l].has(pk(p))?' class="need"':p.some(a=>wants(N,l).has(a))?' class="half"':'';
 function code(sets,need=false){const N=need&&needs();
   return P.active.map(l=>{const v=sets[l],L=LOCI[l],some=v.filter(p=>L.always||!isPlain(l,p));if(!some.length)return'';const plain=v.find(p=>isPlain(l,p));
     return `<span${l>=COAT?' class="bad"':''}>${some.map(p=>nd(N,l,p,geno(l,p))).join(' or ')}${!L.always&&plain?' or '+nd(N,l,plain,'clear'):''}</span>`;}).join('');}
@@ -76,12 +80,12 @@ function card(h,small){const on=pick[h.sex]===h.id,mare=h.sex==='F';
 let setting=true;
 function render(){
   $('game').classList.toggle('setting',setting);
-  $('sum').textContent=[ui.mode==='daily'?'Daily':'Endless',LEVELS[ui.level][0],...MODS.filter(m=>on(m[0])&&(m[0]!=='a'||on('h'))).map(m=>m[1])].join(' · ')+(times()>1?` (×${times()})`:'');
+  $('sum').textContent=[ui.mode==='daily'?'Daily':'Endless',LEVELS[ui.level][0],...MODS.filter(m=>live(m[0])).map(m=>m[1])].join(' · ')+(times()>1?` (×${times()})`:'');
   seg('mode',[['daily','Daily'],['endless','Endless']],ui.mode,v=>{ui.mode=v;saveUi();load();});
   seg('level',Object.entries(LEVELS).map(([k,[n,g]])=>[k,n+'<small>'+g+' generations</small>']),ui.level,v=>{ui.level=v;saveUi();load();});
   seg('view',[['cards','Herd'],['tree','Family tree']],ui.view||'cards',v=>{ui.view=v;saveUi();render();});
   seg('filter',[['all','All'],['F','Mares'],['M','Stallions']],filter,v=>{filter=v;render();});$('filter').hidden=ui.view==='tree';
-  $('mods').innerHTML=MODS.map(([k,n,x])=>{const off=k==='a'&&!on('h');return `<button data-mod="${k}" aria-pressed="${on(k)&&!off}"${off?' disabled title="Turn on hidden genetics first"':''}><b>×${x}</b>${n}</button>`;}).join('');
+  $('mods').innerHTML=MODS.map(([k,n,x])=>{const off=NEEDS[k]&&!on(NEEDS[k]);return `<button data-mod="${k}" aria-pressed="${on(k)&&!off}"${off?` disabled title="Turn on ${MODS.find(m=>m[0]===NEEDS[k])[1].toLowerCase()} first"`:''}><b>×${x}</b>${n}</button>`;}).join('');
   const nm=coatName(P.goal);
   $('goalPic').innerHTML=horseSVG(P.goal,'Goal: '+nm,3);$('goalKind').textContent=P.healthy?'Breed a healthy':'Breed a';$('goalName').textContent=cap(nm);$('goalCode').innerHTML=P.hidden?'':goalCode();
   const s=score();
@@ -107,6 +111,9 @@ function treeView(){
 }
 document.addEventListener('change',e=>{if(e.target.id==='treeOf'){treeOf=+e.target.value;render();}});
 document.addEventListener('click',e=>{const r=e.target.closest?.('.treeview [data-see]');if(r)sheet(+r.dataset.see);});
+// How many mares or stallions you already have in the generation the next foal joins.
+function have(sex){const f=H(pick.F),m=H(pick.M);if(!f||!m)return'';const g=1+Math.max(f.gen,m.gen),n=G.herd.filter(h=>h.gen===g&&h.sex===sex).length;
+  return `<small class="have">${n} in generation ${g}</small>`;}
 function marks(){document.querySelectorAll('#herd .pick').forEach(b=>{const h=H(+b.dataset.pick),on=pick[h.sex]===h.id;b.setAttribute('aria-pressed',on);b.textContent=on?'Picked':'Pick';b.closest('.card').classList.toggle('on',on);});document.querySelectorAll('#herd [data-pw]').forEach(d=>{d.innerHTML=pairNote(H(+d.dataset.pw));});}
 function bar(){
   for(const s of['F','M']){const h=pick[s]==null?null:H(pick[s]);$('s'+s).innerHTML=h?`<b>${esc(h.name)}</b>${cap(seen(h))}`:`<b>${s==='F'?'Mare':'Stallion'}</b>Pick one above`;}
@@ -131,7 +138,7 @@ const fits=sex=>{const g=forSex(made.g,sex);return canCome(H(pick.F).g,H(pick.M)
 function drawCode(){
   const f=H(pick.F),m=H(pick.M),open3=P.active.filter(l=>made.sets[l].length>1),now=coatName(made.g),same=(p,q)=>p[0]===q[0]&&p[1]===q[1];
   const say=lostTo(made.g)?`This code would be lost to ${lostTo(made.g)}.`:now!==made.name?`This code gives a ${now} foal. Change a gene to get back to ${made.name}.`:'';
-  open('Choose its code',`<div class="pic">${horseSVG(made.g,now,f.id+m.id)}</div><p><b>${cap(made.name)}</b> foal of ${esc(f.name)} and ${esc(m.name)}</p><div class="code">${code(made.g.map(p=>[p]),true)}</div>${say?`<p class="lost">${esc(say)}</p>`:''}<div class="gap"></div>${open3.map(l=>`<fieldset><legend>${LOCI[l].name}</legend><div class="opts">${made.sets[l].map(p=>`<button data-gene="${l}" data-count="${p.join()}" aria-pressed="${same(made.g[l],p)}"${(needs()||[])[l]?.has(pk(p))?' class="need"':''}>${geno(l,p)}</button>`).join('')}</div></fieldset>`).join('')}<div class="add"><button class="go" data-add="F"${fits('F')?'':' disabled'}>Add mare</button><button class="go" data-add="M"${fits('M')?'':' disabled'}>Add stallion</button></div><button data-act="back">Back to all foals</button>`,true);}
+  open('Choose its code',`<div class="pic">${horseSVG(made.g,now,f.id+m.id)}</div><p><b>${cap(made.name)}</b> foal of ${esc(f.name)} and ${esc(m.name)}</p><div class="code">${code(made.g.map(p=>[p]),true)}</div>${say?`<p class="lost">${esc(say)}</p>`:''}<div class="gap"></div>${open3.map(l=>`<fieldset><legend>${LOCI[l].name}</legend><div class="opts">${made.sets[l].map(p=>`<button data-gene="${l}" data-count="${p.join()}" aria-pressed="${same(made.g[l],p)}"${tone(needs(),l,p)}>${geno(l,p)}</button>`).join('')}</div></fieldset>`).join('')}<div class="add"><button class="go" data-add="F"${fits('F')?'':' disabled'}>Add mare${have('F')}</button><button class="go" data-add="M"${fits('M')?'':' disabled'}>Add stallion${have('M')}</button></div><button data-act="back">Back to all foals</button>`,true);}
 // The goal foal in one tap: its sex doesn't matter, and without random codes it gets a code that wins
 // (no lethal copies, and healthy when the goal must be). With random codes, chance still decides.
 function winFoal(name){
@@ -150,7 +157,7 @@ function choose(note,top){ // every foal this pair can have
   const mine=G.herd.filter(h=>h.dam===f.id&&h.sire===m.id);
   let s=`<p>Pick any foal, as often as you like. Each will be generation ${1+Math.max(f.gen,m.gen)}. ${!P.random?'Where a code says “or”, you choose which.':P.hidden?'You choose its coat and sex, and the rest falls by chance.':'You choose its coat and sex. Where a code says “or”, chance decides.'}</p>`;
   if(o.lost.length)s+=`<p class="lost">Some foals from this pair would be lost to ${o.lost.map(low).join(' and ')}. Those can't be picked.</p>`;
-  s+=`<div class="herd">${list.map(c=>{const got=mine.filter(h=>coatName(h.g)===c.name),no=x=>c[x].p>0?'':' disabled title="Only '+(x==='F'?'colts':'fillies')+' can have this coat"';return `<article class="card${c.name===goal?' hit':''}">${horseSVG(plainFoal(o,c.name,c.F.p?'F':'M',false),c.name,f.id+m.id)}<div class="t grow"><div class="c">${cap(c.name)}</div>${P.random&&P.hidden?'':`<div class="code">${code(foalSets(o,c),true)}</div>`}${c.name===goal?`<div class="k">${P.healthy?'The goal color':'The goal horse'}</div>`:''}${got.length?`<div class="m">Picked: ${got.map(h=>esc(h.name)+(h.vet&&h.vet!=='clear'?' ('+esc(h.vet)+')':'')).join(', ')}</div>`:''}</div>${c.name===goal?`<button class="go pick" data-win="${esc(c.name)}">Breed the goal foal</button>`:P.random||exact(foalSets(o,c))?`<div class="two"><button data-foal="${esc(c.name)}" data-sex="F" aria-label="Pick a ${esc(c.name)} mare"${no('F')}>Mare</button><button data-foal="${esc(c.name)}" data-sex="M" aria-label="Pick a ${esc(c.name)} stallion"${no('M')}>Stallion</button></div>`:`<button class="pick" data-coat="${esc(c.name)}">Choose code</button>`}</article>`;}).join('')}</div>`;
+  s+=`<div class="herd">${list.map(c=>{const got=mine.filter(h=>coatName(h.g)===c.name),no=x=>c[x].p>0?'':' disabled title="Only '+(x==='F'?'colts':'fillies')+' can have this coat"';return `<article class="card${c.name===goal?' hit':''}">${horseSVG(plainFoal(o,c.name,c.F.p?'F':'M',false),c.name,f.id+m.id)}<div class="t grow"><div class="c">${cap(c.name)}</div>${P.random&&P.hidden?'':`<div class="code">${code(foalSets(o,c),true)}</div>`}${c.name===goal?`<div class="k">${P.healthy?'The goal color':'The goal horse'}</div>`:''}${got.length?`<div class="m">Picked: ${got.map(h=>esc(h.name)+(h.vet&&h.vet!=='clear'?' ('+esc(h.vet)+')':'')).join(', ')}</div>`:''}</div>${c.name===goal?`<button class="go pick" data-win="${esc(c.name)}">Breed the goal foal</button>`:P.random||exact(foalSets(o,c))?`<div class="two"><button data-foal="${esc(c.name)}" data-sex="F" aria-label="Pick a ${esc(c.name)} mare"${no('F')}>Mare${have('F')}</button><button data-foal="${esc(c.name)}" data-sex="M" aria-label="Pick a ${esc(c.name)} stallion"${no('M')}>Stallion${have('M')}</button></div>`:`<button class="pick" data-coat="${esc(c.name)}">Choose code</button>`}</article>`;}).join('')}</div>`;
   open(`${f.name} × ${m.name}`,s,true);$('dlgNote').textContent=note||'';$('dlg').scrollTop=keep;
 }
 function take(name,sex,chosen){

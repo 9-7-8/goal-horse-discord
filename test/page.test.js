@@ -58,11 +58,24 @@ const passes=(D,id,want,sp,need)=>{
     const p=ps.find(p=>text.has(geno(l,p)))||(LOCI[l].always?null:ps.find(p=>isPlain(l,p)));if(!p||!p.includes(a))return null;g[l]=p;}
   return g;};
 
-for(const[level,mods]of[['easy',''],['medium',''],['medium','r'],['easy','h'],['medium','d'],['easy','rd'],['medium','hd']])test(`plays ${level} ${mods||'plain'} to the goal and posts the tree`,async()=>{
+test('settings come first, and a modifier that needs another stays locked until it is on',async()=>{
+  const x=await up();try{
+    const p=page(x,{seed:5}),{D}=p;await p.ready();const G=D.getElementById('game'),btn=k=>D.querySelector(`[data-mod=${k}]`);
+    assert.ok(G.classList.contains('setting'));
+    assert.ok(btn('d').disabled,'more disease locked without random codes');assert.ok(btn('a').disabled,'adult greys locked without hidden genetics');
+    press(D,'[data-mod=r]');press(D,'[data-mod=d]');press(D,'[data-mod=h]');press(D,'[data-mod=a]');
+    press(D,'#bStart');assert.ok(!G.classList.contains('setting'));
+    assert.match(D.getElementById('sum').textContent,/Random codes · Hidden genetics · More disease · Adult greys \(×18\)/);
+    press(D,'#bSettings');assert.ok(G.classList.contains('setting'));press(D,'[data-mod=r]');assert.ok(btn('d').disabled,'locked again once random codes is off');
+    press(D,'#bStart');assert.doesNotMatch(D.getElementById('sum').textContent,/More disease/);
+  }finally{x.down();}});
+
+for(const[level,mods]of[['easy',''],['medium',''],['medium','r'],['easy','h'],['easy','rd']])test(`plays ${level} ${mods||'plain'} to the goal and posts the tree`,async()=>{
   const x=await up();try{
     const p=page(x,{seed:level.length*7+mods.length}),{D}=p;await p.ready();
     assert.equal(p.cmds[0].args.scope.join(),'identify');assert.ok(p.asked.every(u=>u.startsWith('/.proxy/api/')),p.asked.join());
-    press(D,`#level [data-v=${level}]`);for(const m of mods)press(D,`[data-mod=${m}]`);
+    assert.ok(D.getElementById('game').classList.contains('setting'),'settings come first');
+    press(D,`#level [data-v=${level}]`);for(const m of mods)press(D,`[data-mod=${m}]`);press(D,'#bStart');assert.ok(!D.getElementById('game').classList.contains('setting'));
     const {day}=dayIn('America/Los_Angeles'),P=puzzle(level,dailyIndex(level,day),mods);
     assert.equal(D.getElementById('goalName').textContent.toLowerCase(),coatName(P.goal));assert.equal(D.querySelectorAll('#herd .card').length,P.pool.length);
     play(D,P);const shown=D.querySelector('.win .big').textContent;

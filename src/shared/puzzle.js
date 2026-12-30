@@ -9,10 +9,11 @@ const LEVELS={easy:['Easy',2],medium:['Medium',3]};
 const MODS=[ // id, name, times, what it does
   ['r','Random codes',3,'you pick only a foal\'s coat and sex, and its exact code falls by chance.'],
   ['h','Hidden genetics',2,'the starting herd\'s and the goal\'s codes are hidden. With random codes on too, every code is hidden.'],
-  ['d','More disease',2,'the starting herd carries far more lethal genes, and the goal foal must be healthy.'],
+  ['d','More disease',2,'the starting herd carries far more lethal genes, and the goal foal must be healthy. Only with random codes.'],
   ['a','Adult greys',1.5,'grey horses are drawn fully grey, so the colour under the grey can\'t be seen. Only with hidden genetics.']];
-// Adult greys counts only with hidden genetics.
-const real=mods=>mods.includes('a')&&!mods.includes('h')?mods.replace('a',''):mods;
+// Some modifiers count only with another on: adult greys needs hidden genetics, more disease needs random codes.
+const NEEDS={a:'h',d:'r'};
+const real=mods=>[...mods].filter(k=>!NEEDS[k]||mods.includes(NEEDS[k])).join('');
 const NAMES='Juniper,Bramble,Clover,Thistle,Marigold,Fennel,Sorrel,Willow,Aspen,Hazel,Rowan,Sage,Linden,Yarrow,Tansy,Heather,Laurel,Poppy,Cedar,Maple,Alder,Bracken,Cricket,Sparrow,Wren,Lark,Finch,Magpie,Plover,Heron,Kestrel,Merlin,Osprey,Swift,Dapper,Biscuit,Pepper,Nutmeg,Cinnamon,Ginger,Saffron,Paprika,Treacle,Toffee,Pretzel,Waffle,Pumpkin,Acorn,Hickory,Walnut,Pecan,Almond,Quince,Damson,Cherry,Apricot,Fig,Olive,Barley,Oats,Rye,Millet,Harvest,Autumn,Winter,Solstice,Equinox,Comet,Orbit,Nova,Eclipse,Meteor,Lantern,Ember,Cinder,Flint,Slate,Granite,Pebble,Cobble,Quartz,Agate,Jasper,Garnet,Opal,Topaz,Pearl,Coral,Tide,Ripple,Brook,River,Delta,Harbor,Anchor,Compass,Voyage,Drift,Mist,Drizzle,Thunder,Zephyr,Gale,Breeze,Storm,Rainy,Puddle,Meadow,Prairie,Canyon,Mesa,Summit,Ridge,Valley,Fable,Riddle,Rhyme,Sonnet,Ballad,Waltz,Tango,Polka,Fiddle,Banjo,Cello,Piccolo,Tempo,Domino,Checkers,Puzzle,Rook,Bishop,Knight,Jubilee,Carnival,Ribbon,Velvet,Tweed,Denim,Calico,Gingham,Paisley,Button,Thimble,Bobbin'.split(',');
 const LV={easy:0,medium:1,hard:2};
 const pl=(n,w)=>n+' '+w+(n===1?'':'s'), cap=s=>s[0].toUpperCase()+s.slice(1);
@@ -138,5 +139,5 @@ function replay({level,index,mods,foals},people=[]){
   return{P,herd,winner:w,goal,foals:foals.length,points:points(P,w.gen,inbredFoals(herd,w.id),outbred(herd,w.id))};
 }
 
-export{LEVELS,MODS,BANK,MAX_FOALS,dec,codeOf,dailyIndex,times,modLetters,puzzle,names,cleanNames,nameOf,foalName,outbred,inbredFoals,points,replay,pl,cap};
+export{LEVELS,MODS,NEEDS,BANK,MAX_FOALS,dec,codeOf,dailyIndex,times,modLetters,puzzle,names,cleanNames,nameOf,foalName,outbred,inbredFoals,points,replay,pl,cap};
 export{LOCI,NL,COAT,geno,isPlain,encode,decode,coatName,seenName,lostTo,vetIssues,matches,mulberry};
