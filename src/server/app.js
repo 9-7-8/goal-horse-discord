@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHmac,createHash,timingSafeEqual} from 'node:crypto';
-import {replay,cleanNames,dailyIndex,LEVELS,MODS,pl,cap} from '../shared/puzzle.js';
+import {BANK_ID,replay,cleanNames,dailyIndex,LEVELS,MODS,pl,cap} from '../shared/puzzle.js';
 import {signed,keyFrom} from './discord.js';
 import {treePNG} from './picture.js';
 
@@ -70,7 +70,7 @@ function app(cfg,{discord,store,log=console.log,now=Date.now}){
   }
   async function standings({id,guild},res){
     const{day}=dayIn(cfg.timeZone,now()),b=guild?await store.board(guild,day):{};
-    send(res,200,{day,scores:Object.fromEntries(Object.keys(LEVELS).map(l=>[l,Object.entries(b[l]||{}).map(([p,s])=>({name:s.name,points:s.points,gen:s.gen,foals:s.foals,at:s.at,you:p===id})).sort((a,c)=>c.points-a.points||a.at-c.at)]))});
+    send(res,200,{day,scores:Object.fromEntries(Object.keys(LEVELS).map(l=>[l,Object.entries(b[l]||{}).filter(([,s])=>s.bank===BANK_ID).map(([p,s])=>({name:s.name,points:s.points,gen:s.gen,foals:s.foals,at:s.at,you:p===id})).sort((a,c)=>c.points-a.points||a.at-c.at)]))});
   }
   async function finish({id,guild},req,res){
     if(slow(id,12,60_000))return send(res,429,{error:'slow down'});
@@ -78,10 +78,9 @@ function app(cfg,{discord,store,log=console.log,now=Date.now}){
     const daily=Number.isInteger(b.day)&&b.day<=today&&b.day>=today-1&&dailyIndex(P.level,b.day)===P.index;
     const name=(daily?'Daily puzzle, ':'Endless puzzle, ')+LEVELS[P.level][0].toLowerCase()+(daily?', '+dayName(b.day):'');
     const out=await store.change(id,async u=>{
-      const k=daily?`day.${b.day}.${P.level}`:P.level+'.'+P.index,old=u.best[k],better=!old||points.total>old.points,r={points:points.total,better,posted:false};
-      if(better)u.best[k]={points:points.total,gen:winner.gen,foals,mods:P.mods,at:now()};
-      if(daily&&guild)await store.enter(guild,b.day,P.level,id,{name:u.name||'Player',points:points.total,gen:winner.gen,foals,mods:P.mods,at:now()});
-      if(!better&&!b.force)return{...r,why:'not-best'};
+      const k=daily?`day.${b.day}.${P.level}`:P.level+'.'+P.index,old=u.best[k]?.bank===BANK_ID?u.best[k]:null,better=!old||points.total>old.points,r={points:points.total,better,posted:false};
+      if(better)u.best[k]={points:points.total,gen:winner.gen,foals,mods:P.mods,at:now(),bank:BANK_ID};
+      if(daily&&guild)await store.enter(guild,b.day,P.level,id,{name:u.name||'Player',points:points.total,gen:winner.gen,foals,mods:P.mods,at:now(),bank:BANK_ID});
       let channel='dev';
       if(!cfg.dev){
         let i;try{i=await discord.instance(b.instanceId);}catch(e){log(e.message);return{...r,why:'discord'};}

@@ -7,7 +7,7 @@ const foalSets=(o,c)=>allSets(o,c).map((v,l)=>l<COAT||P.random?v:v.filter(p=>isP
 const seen=h=>seenName(h.g,P.adult),draw=(h,label)=>horseSVG(h.g,label,h.id,P.adult);
 import {horseSVG} from '../shared/horse.js';
 import {treeSVG} from '../shared/tree.js';
-import {BANK,LEVELS,MODS,NEEDS,dailyIndex,puzzle,points,outbred,inbredFoals,times as worth,nameOf,foalName,pl,cap} from '../shared/puzzle.js';
+import {BANK_ID,BANK,LEVELS,MODS,NEEDS,dailyIndex,puzzle,points,outbred,inbredFoals,times as worth,nameOf,foalName,pl,cap} from '../shared/puzzle.js';
 import {store,today,connect,finish,scoresToday,openLink,words,people} from './link.js';
 
 const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -18,7 +18,7 @@ const saveUi=()=>store.set('ui',ui);
 let onDay=0; // the day the open puzzle belongs to, so a game that runs past midnight stays the same game
 function curIndex(){const L=ui.level;if(ui.mode==='daily')return dailyIndex(L,onDay);
   if(ui.endless[L]==null){ui.endless[L]=Math.floor(Math.random()*BANK[L].length);saveUi();}return ui.endless[L]%BANK[L].length;}
-const key=()=>ui.level+'.'+curIndex(), on=m=>!!ui.mods[m], live=k=>on(k)&&(!NEEDS[k]||on(NEEDS[k])), modKey=()=>'.'+MODS.map(m=>live(m[0])?m[0]:'').join(''), times=()=>worth(modKey().slice(1)), scoreKey=()=>'score.'+key();
+const key=()=>ui.level+'.'+curIndex(), on=m=>!!ui.mods[m], live=k=>on(k)&&(!NEEDS[k]||on(NEEDS[k])), modKey=()=>'.'+MODS.map(m=>live(m[0])?m[0]:'').join(''), times=()=>worth(modKey().slice(1)), scoreKey=()=>'score.'+BANK_ID+'.'+key();
 let P=null;
 const know=()=>store.get('know.'+key())||{notes:{}};          // kept for the starting herd across tries
 function fresh(){

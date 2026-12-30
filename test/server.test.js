@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {app,dayIn} from '../src/server/app.js';import {discord} from '../src/server/discord.js';import {store} from '../src/server/store.js';
-import {puzzle,times,replay,dailyIndex,BANK,MODS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName,NL,LOCI} from '../src/shared/engine.js';import {solve} from './solver.js';
+import {BANK_ID,NEEDS,puzzle,times,replay,dailyIndex,BANK,MODS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName,NL,LOCI} from '../src/shared/engine.js';import {solve} from './solver.js';
 const {publicKey,privateKey}=generateKeyPairSync('ed25519'),pub=publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('hex');
 const root=path.resolve(import.meta.dirname,'..');
 async function up(){
@@ -59,18 +59,30 @@ test('saved games: kept on disk, odd keys refused, oldest games dropped first',a
     assert.deepEqual(Object.keys(await x.st.states('111')).sort(),['game.hard.3.','score.easy.3','ui']);
     assert.equal((await x.api('/api/state',{method:'PUT',headers:h,body:{ui:'x'.repeat(1300000)}}).catch(()=>({status:413}))).status,413);
   }finally{x.down();}});
-test('finishing: the bot posts to the channel Discord names, once per better score',async()=>{
+test('the server keeps every save the page can make: each level, every modifier mix, tagged scores',async()=>{
+  const x=await up();try{
+    const h=await login(x),keys=['ui'],L=MODS.map(m=>m[0]);
+    for(let bits=0;bits<1<<L.length;bits++){const on=L.filter((_,i)=>bits>>i&1);if(on.some(k=>NEEDS[k]&&!on.includes(NEEDS[k])))continue;
+      for(const lv of Object.keys(BANK))keys.push(`game.${lv}.7.${on.join('')}`,`know.${lv}.7.${on.join('')}`);}
+    for(const lv of Object.keys(BANK))keys.push(`score.${BANK_ID}.${lv}.7`);
+    const r=await x.api('/api/state',{method:'PUT',headers:h,body:Object.fromEntries(keys.map(k=>[k,{n:1}]))});assert.equal(r.status,200,r.t);
+    assert.deepEqual(Object.keys(await x.st.states('111')).sort(),keys.slice().sort());
+  }finally{x.down();}});
+test('finishing: the bot posts every win to the channel Discord names; scores from an older puzzle bank don\'t count',async()=>{
   const x=await up();try{
     const h=await login(x),{day}=dayIn('America/Los_Angeles'),index=dailyIndex('medium',day),P=puzzle('medium',index,''),foals=solve(P,mulberry(1));
     const send=(o={})=>x.api('/api/finish',{method:'POST',headers:h,body:{instanceId:'live',level:'medium',index,mods:'',day,foals,...o}});
     const posts=()=>x.calls.filter(c=>c.url.endsWith('/messages'));
+    await x.st.change('111',u=>{u.best[`day.${day}.medium`]={points:99999,gen:1,foals:1,mods:'',at:1};}); // from the old bank: no bank tag
+    await x.st.enter('800',day,'medium','222',{name:'Old',points:99999,gen:1,foals:1,mods:'',at:1});
     const r=await send();assert.deepEqual([r.status,r.j.posted,r.j.better],[200,true,true],r.t);
+    assert.ok(!(await x.api('/api/today',{headers:h})).j.scores.medium.some(s=>s.name==='Old'),'old-bank board entries are left out');
     const p=posts()[0];assert.ok(p.url.endsWith('/channels/900/messages'));assert.equal(p.headers.Authorization,'Bot bot-secret');
     const m=JSON.parse(p.body.get('payload_json')),f=p.body.get('files[0]');
     assert.equal(f.name,'SPOILER_family-tree.png');assert.deepEqual([...new Uint8Array(await f.arrayBuffer()).subarray(1,4)],[80,78,71]);
     assert.deepEqual(m.allowed_mentions,{parse:[]});assert.match(m.content,/^<@111> bred the goal horse, a \*\*.+\*\*, for \*\*\d+ points\*\*\.\nDaily puzzle, medium, /);
-    assert.deepEqual([(await send()).j.why,posts().length],['not-best',1]);
-    x.world.limited=true;assert.equal((await send({force:true})).j.posted,true);assert.equal(posts().length,3);
+    const again=await send();assert.deepEqual([again.j.posted,again.j.better,posts().length],[true,false,2],'a win that is not a new best still posts');
+    x.world.limited=true;assert.equal((await send({force:true})).j.posted,true);assert.equal(posts().length,4);
     x.world.post=403;assert.equal((await send({force:true})).j.why,'permission');
     x.world.post=500;assert.equal((await send({force:true})).j.why,'discord');x.world.post=200;
     assert.equal((await send({force:true,instanceId:'gone'})).j.why,'closed');
@@ -87,7 +99,7 @@ test('friends play the same daily in their own time and see each other\'s scores
     const me=await login(x),{day}=dayIn('America/Los_Angeles'),index=dailyIndex('easy',day),body=m=>({instanceId:'live',level:'easy',index,mods:m,day,foals:solve(puzzle('easy',index,m),mulberry(2))});
     assert.deepEqual((await x.api('/api/today',{headers:me})).j.scores,{easy:[],medium:[]});
     await x.api('/api/finish',{method:'POST',headers:me,body:body('')});await x.api('/api/finish',{method:'POST',headers:me,body:body('h')});
-    await x.st.enter('800',day,'easy','222',{name:'Sam',points:150,gen:3,foals:4,mods:'',at:1});await x.st.enter('800',day,'easy','222',{name:'Sam',points:100,gen:4,foals:4,mods:'',at:2});
+    await x.st.enter('800',day,'easy','222',{name:'Sam',points:150,gen:3,foals:4,mods:'',at:1,bank:BANK_ID});await x.st.enter('800',day,'easy','222',{name:'Sam',points:100,gen:4,foals:4,mods:'',at:2,bank:BANK_ID});
     const t=(await x.api('/api/today',{headers:me})).j;const best=Math.max(...['','h'].map(m=>replay(body(m)).points.total));assert.deepEqual(t.scores.easy.map(s=>[s.name,s.points,s.you]),[['Ix',best,true],['Sam',150,false]]);assert.ok(!JSON.stringify(t).includes('222'));
     assert.equal((await x.api('/api/today')).status,401);
     x.world.guild='801';const other=await login(x);assert.deepEqual((await x.api('/api/today',{headers:other})).j.scores.easy,[]);

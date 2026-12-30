@@ -1,6 +1,8 @@
 // The rules both sides share: which puzzle is up, what it is worth, and a check that a finished game is real.
 import {LOCI,NL,COAT,ID,geno,encode,decode,plainHorse,isPlain,canCome,coatName,seenName,lostTo,vetIssues,matches,mulberry} from './engine.js';
 import BANK from './bank.json' with {type:'json'};
+// Which puzzle bank this is: a best score or board entry from another bank was for a different puzzle, so it doesn't count.
+const BANK_ID=(()=>{let h=2166136261;for(const c of JSON.stringify(BANK)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return h.toString(36);})();
 // Famous horses from github.com/9-7-8/foundation-horses (puzzle/foundation.json), by their genes in the puzzle's code.
 import FOUNDERS from './founders.json' with {type:'json'};
 
@@ -145,5 +147,5 @@ function replay({level,index,mods,foals},people=[]){
   return{P,herd,winner:w,goal,foals:foals.length,points:points(P,w.gen,inbredFoals(herd,w.id),outbred(herd,w.id))};
 }
 
-export{LEVELS,MODS,NEEDS,BANK,MAX_FOALS,dec,codeOf,dailyIndex,times,modLetters,puzzle,names,cleanNames,nameOf,foalName,outbred,inbredFoals,points,replay,pl,cap};
+export{BANK_ID,LEVELS,MODS,NEEDS,BANK,MAX_FOALS,dec,codeOf,dailyIndex,times,modLetters,puzzle,names,cleanNames,nameOf,foalName,outbred,inbredFoals,points,replay,pl,cap};
 export{LOCI,NL,COAT,geno,isPlain,encode,decode,coatName,seenName,lostTo,vetIssues,matches,mulberry};

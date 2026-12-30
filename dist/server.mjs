@@ -754,6 +754,14 @@ var founders_default = [
 ];
 
 // src/shared/puzzle.js
+var BANK_ID = (() => {
+  let h = 2166136261;
+  for (const c of JSON.stringify(bank_default)) {
+    h ^= c.charCodeAt(0);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h.toString(36);
+})();
 var LEVELS = { easy: ["Easy", 2], medium: ["Medium", 3] };
 var MODS = [
   // id, name, times, what it does
@@ -2081,7 +2089,7 @@ function app(cfg2, { discord: discord3, store: store3, log = console.log, now = 
   }
   async function standings({ id, guild }, res) {
     const { day } = dayIn(cfg2.timeZone, now()), b = guild ? await store3.board(guild, day) : {};
-    send(res, 200, { day, scores: Object.fromEntries(Object.keys(LEVELS).map((l) => [l, Object.entries(b[l] || {}).map(([p, s]) => ({ name: s.name, points: s.points, gen: s.gen, foals: s.foals, at: s.at, you: p === id })).sort((a, c) => c.points - a.points || a.at - c.at)])) });
+    send(res, 200, { day, scores: Object.fromEntries(Object.keys(LEVELS).map((l) => [l, Object.entries(b[l] || {}).filter(([, s]) => s.bank === BANK_ID).map(([p, s]) => ({ name: s.name, points: s.points, gen: s.gen, foals: s.foals, at: s.at, you: p === id })).sort((a, c) => c.points - a.points || a.at - c.at)])) });
   }
   async function finish({ id, guild }, req, res) {
     if (slow(id, 12, 6e4)) return send(res, 429, { error: "slow down" });
@@ -2089,10 +2097,9 @@ function app(cfg2, { discord: discord3, store: store3, log = console.log, now = 
     const daily = Number.isInteger(b.day) && b.day <= today && b.day >= today - 1 && dailyIndex(P.level, b.day) === P.index;
     const name = (daily ? "Daily puzzle, " : "Endless puzzle, ") + LEVELS[P.level][0].toLowerCase() + (daily ? ", " + dayName(b.day) : "");
     const out = await store3.change(id, async (u) => {
-      const k = daily ? `day.${b.day}.${P.level}` : P.level + "." + P.index, old = u.best[k], better = !old || points2.total > old.points, r = { points: points2.total, better, posted: false };
-      if (better) u.best[k] = { points: points2.total, gen: winner.gen, foals, mods: P.mods, at: now() };
-      if (daily && guild) await store3.enter(guild, b.day, P.level, id, { name: u.name || "Player", points: points2.total, gen: winner.gen, foals, mods: P.mods, at: now() });
-      if (!better && !b.force) return { ...r, why: "not-best" };
+      const k = daily ? `day.${b.day}.${P.level}` : P.level + "." + P.index, old = u.best[k]?.bank === BANK_ID ? u.best[k] : null, better = !old || points2.total > old.points, r = { points: points2.total, better, posted: false };
+      if (better) u.best[k] = { points: points2.total, gen: winner.gen, foals, mods: P.mods, at: now(), bank: BANK_ID };
+      if (daily && guild) await store3.enter(guild, b.day, P.level, id, { name: u.name || "Player", points: points2.total, gen: winner.gen, foals, mods: P.mods, at: now(), bank: BANK_ID });
       let channel = "dev";
       if (!cfg2.dev) {
         let i;
@@ -2171,7 +2178,7 @@ ${name}: ${pl(winner.gen, "generation")} (par ${P.par}), ${pl(foals, "foal")} br
 import fs3 from "node:fs/promises";
 import path3 from "node:path";
 var LIMIT = 15e5;
-var KEY = /^(ui|(game|score|know)\.(easy|medium|hard)\.\d{1,4}(\.r?h?d?)?)$/;
+var KEY = /^(ui|(game|score|know)\.([0-9a-z]{1,8}\.)?(easy|medium|hard)\.\d{1,4}(\.r?h?d?a?w?)?)$/;
 function store(dir) {
   const cache = /* @__PURE__ */ new Map(), busy = /* @__PURE__ */ new Map();
   const file = (id) => {
@@ -2244,7 +2251,7 @@ function store(dir) {
     const run = boardLine.catch(() => {
     }).then(async () => {
       const b = await board(guild, day), l = b[level] ??= {};
-      if (l[id] && l[id].points >= score.points) return;
+      if (l[id] && l[id].bank === score.bank && l[id].points >= score.points) return;
       l[id] = score;
       await save(boardFile(guild, day), b);
     });
