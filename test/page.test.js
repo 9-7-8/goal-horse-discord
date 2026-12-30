@@ -70,6 +70,20 @@ test('settings come first, and a modifier that needs another stays locked until 
     press(D,'#bStart');assert.doesNotMatch(D.getElementById('sum').textContent,/More disease/);
   }finally{x.down();}});
 
+test('the foal list puts the goal first, then most green genes, then most green and yellow, then most yellow',async()=>{
+  const x=await up();try{
+    const p=page(x,{seed:9}),{D}=p;await p.ready();press(D,'#level [data-v=medium]');press(D,'#bStart');
+    const picks=[...D.querySelectorAll('#herd .pick')],sexOf=b=>/stallion/.test(b.closest('.card').textContent)?'M':'F';
+    let checked=0;
+    for(const f of picks.filter(b=>sexOf(b)==='F'))for(const m of picks.filter(b=>sexOf(b)==='M')){
+      if(f.getAttribute('aria-pressed')!=='true')f.click();if(m.getAttribute('aria-pressed')!=='true')m.click();press(D,'#bSee');
+      const cards=[...D.querySelectorAll('#dlgIn .card')].filter(c=>!c.classList.contains('hit')).map(c=>({g:c.querySelectorAll('.code .need').length,y:c.querySelectorAll('.code .half').length}));
+      for(let i=1;i<cards.length;i++){const a=cards[i-1],b=cards[i];
+        assert.ok(a.g>b.g||(a.g===b.g&&(a.g+a.y>b.g+b.y||(a.g+a.y===b.g+b.y&&a.y>=b.y))),`order at ${i}: ${JSON.stringify(cards)}`);}
+      checked+=cards.length;D.getElementById('dlg').close();}
+    assert.ok(checked>20,'checked '+checked+' foals');
+  }finally{x.down();}});
+
 for(const[level,mods]of[['easy',''],['medium',''],['medium','r'],['easy','h'],['easy','rd']])test(`plays ${level} ${mods||'plain'} to the goal and posts the tree`,async()=>{
   const x=await up();try{
     const p=page(x,{seed:level.length*7+mods.length}),{D}=p;await p.ready();

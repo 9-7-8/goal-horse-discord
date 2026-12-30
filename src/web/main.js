@@ -153,7 +153,9 @@ function choose(note,top){ // every foal this pair can have
   const o=possible(f.g,m.g),goal=coatName(P.goal),keep=top??(note&&$('dlg').open?$('dlg').scrollTop:0);
   for(const L of o.lost){f.shares[L]??=m.name;m.shares[L]??=f.name;}
   save();
-  const list=o.coats.slice().sort((a,b)=>(b.name===goal)-(a.name===goal)||a.name.localeCompare(b.name));
+  // Order: the goal, then most green genes, then most green and yellow together, then most yellow, then by name.
+  const tally=c=>{const h=code(foalSets(o,c),true);return{g:(h.match(/class="need"/g)||[]).length,y:(h.match(/class="half"/g)||[]).length};},T=new Map(o.coats.map(c=>[c,tally(c)]));
+  const list=o.coats.slice().sort((a,b)=>{const x=T.get(a),z=T.get(b);return (b.name===goal)-(a.name===goal)||z.g-x.g||(z.g+z.y)-(x.g+x.y)||z.y-x.y||a.name.localeCompare(b.name);});
   const mine=G.herd.filter(h=>h.dam===f.id&&h.sire===m.id);
   let s=`<p>Pick any foal, as often as you like. Each will be generation ${1+Math.max(f.gen,m.gen)}. ${!P.random?'Where a code says “or”, you choose which.':P.hidden?'You choose its coat and sex, and the rest falls by chance.':'You choose its coat and sex. Where a code says “or”, chance decides.'}</p>`;
   if(o.lost.length)s+=`<p class="lost">Some foals from this pair would be lost to ${o.lost.map(low).join(' and ')}. Those can't be picked.</p>`;
