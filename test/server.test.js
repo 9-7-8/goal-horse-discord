@@ -133,7 +133,7 @@ test('each gene\'s look appears only where its outcome shows',{timeout:60000},()
     // the PATN modifiers do nothing without LP; with it, the spotted outcomes have spots and the unspotted ones none
     for(const m of[{patn1:['PATN1','n']},{patn2:['PATN2','n']},{patn1:['PATN1','PATN1'],patn2:['PATN2','n']}])assert.equal(pic({...bs,...m},sd),plain,b+' PATN alone');
     for(const k of['leopard','semi','blanket'])assert.ok(spots(pic({...bs,...LOOKS[k]},sd))>=2,b+' '+k+' has spots');
-    for(const k of['snowcap','markings','sabino','splash','roan','grey','manchado'])assert.ok(!/href="#hp\d" fill="url\(#hpg\)"/.test(pic({...bs,...LOOKS[k]},sd)),b+' '+k+': no dark spots');
+    for(const k of['snowcap','markings','sabino','splash','roan','grey','manchado'])assert.ok(!/href="#hp\d" fill="url\(#hp[gko]\)"/.test(pic({...bs,...LOOKS[k]},sd)),b+' '+k+': no dark spots');
     // dapples only on a grey; white hairs only where an outcome mixes them in
     for(const[k,spec]of Object.entries(LOOKS))if(k!=='grey')assert.ok(!dapples(pic({...bs,...spec},sd)),b+' '+k+': no dapples');
     for(const k of['markings','tobiano','frame','splash','leopard','blanket','grey','pangare'])assert.ok(!ticks(pic({...bs,...LOOKS[k]},sd)),b+' '+k+': no white hairs');
@@ -154,6 +154,62 @@ test('hidden genetics: a picture shows only what the coat shows, and an adult gr
     const gg=g.map(p=>[...p]);gg[ID.grey]=[0,LOCI[ID.grey].p];for(const id of['tobiano','ednrb','kit','mitf','pax3','markings','manchado','leopard','brindle'])gg[ID[id]]=[LOCI[ID[id]].p,LOCI[ID[id]].p];
     if(!lostTo(gg)){greys++;assert.equal(svg(gg,5,true),pic({grey:['G3','N']},5,true),'adult grey '+coatName(gg));}}
   assert.ok(n>150&&greys>150,n+' '+greys);});
+// Reading a drawing back: the soft-edged areas a mask lets through, the coat group, the white in it, the spots.
+const masks=s=>[...s.matchAll(/<mask id="hm\d+">(.*?)<\/mask>/g)].map(m=>[...m[1].matchAll(/<ellipse cx="([\d.-]+)" cy="([\d.-]+)" rx="([\d.-]+)" ry="([\d.-]+)"/g)].map(e=>e.slice(1).map(Number)));
+const coat=s=>{const a=s.indexOf('<g clip-path="url(#hc)">'),b=s.indexOf('</g><g clip-path="url(#hl)">');assert.ok(a>0&&b>a);return s.slice(a,b);};
+const whites=s=>[...coat(s).matchAll(/<path ([^>]*)fill="#fbf8f2"([^>]*)\/>/g)].map(m=>(m[1]+m[2]).replace(/\s+/g,' ').trim());
+const nums=d=>(d.match(/-?\d+(\.\d+)?/g)||[]).map(Number);
+const spotList=s=>[...s.matchAll(/href="#hp\d" fill="url\(#hp([gko])\)" transform="translate\(([\d.-]+) ([\d.-]+)\) rotate\(-?\d+\) scale\(([\d.-]+) ([\d.-]+)\)"/g)].map(m=>({k:m[1],x:+m[2],y:+m[3],r:(+m[4]+ +m[5])/2}));
+test('roan stays off the head beyond the cheek and off the legs below the knees and hocks; varnish keeps the bony points coloured',{timeout:60000},()=>{
+  // the cheek: the one place on the head roan may touch
+  const inCheek=([x,y,rx,ry])=>x-rx>=152&&x+rx<=172&&y-ry>=34&&y+ry<=50,offHead=([x,y,rx,ry])=>x+rx<=150&&y+ry<=110;
+  for(const[b,bs]of Object.entries(BASE))for(let sd=1;sd<=12;sd++){
+    const r=pic({...bs,...LOOKS.roan},sd),ms=masks(r);assert.ok(ms.length>=2&&ms.flat().length>=4,b+' roan has its white hairs');
+    for(const e of ms.flat())assert.ok(offHead(e)||inCheek(e),`${b} ${sd}: roan reaches ${e}`);
+    assert.ok(!r.includes('class="varnish"'),b+' roan is not varnish');
+    // roan sits over dun's stripe and sooty, and under pinto white
+    const o=pic({...bs,...LOOKS.roan,dun:['D','d2'],sooty:['S2','s'],tobiano:['To','to']},sd),rn=o.indexOf('mask="url(#hm');
+    assert.ok(o.indexOf('stroke-width="4"')<rn&&o.indexOf('fill="url(#hk)"')<rn&&rn<o.indexOf('mask="url(#hT)"'),b+' '+sd+': layer order');
+    for(const k of['mottled','varnish']){const v=pic({...bs,...LOOKS[k]},sd),g=v.match(/<g class="varnish">(.*?)<\/g>/);assert.ok(g,b+' '+k+' varnish');
+      const pts=[...g[1].matchAll(/cx="([\d.]+)" cy="([\d.]+)"/g)].map(m=>[+m[1],+m[2]]);
+      assert.ok(pts.some(([x,y])=>x>165&&y<48)&&pts.some(([x,y])=>x>136&&y>=100)&&pts.some(([x])=>x<70),b+' '+k+': cheekbone, knee and hip keep their colour');
+      // unlike roan it whitens the forehead too, and on varnish roan the elbow and stifle are kept as well
+      assert.ok(masks(v).flat().some(([x,y])=>x>150&&y<30),b+' '+k+': the forehead roans');
+      if(k==='varnish')assert.ok(pts.length>=6,b+' varnish: elbow and stifle');}}});
+test('the spot kinds (keyhole, overlay, halo) are drawn only on the spotted leopard outcomes, each horse its own mix',{timeout:60000},()=>{
+  const kinds=s=>['k','o','h'].filter(k=>s.includes(`id="hp${k}"`)).join('');
+  for(const[b,bs]of Object.entries(BASE)){const seen=new Set(),mixes=new Set();
+    for(const k of['leopard','fewspot','blanket','semi'])for(let sd=1;sd<=10;sd++){const s=pic({...bs,...LOOKS[k]},sd),m=kinds(s);for(const c of m)seen.add(c);mixes.add(m);
+      if(s.includes('id="hpk"'))assert.ok(s.includes('mask="url(#hK)"'),b+' '+k+': keyholes are holes in the white');}
+    assert.deepEqual([...seen].sort(),['h','k','o'],b+': all three kinds turn up');assert.ok(mixes.size>=3,b+': horses differ in their mix');
+    for(const k of['mottled','varnish','snowcap','roan','tobiano','frame','sabino','splash','manchado','grey'])for(let sd=1;sd<=6;sd++)assert.equal(kinds(pic({...bs,...LOOKS[k]},sd)),'',b+' '+k+': no spot kinds');
+    for(let sd=1;sd<=6;sd++)assert.equal(kinds(pic(bs,sd)),'',b+' plain');}});
+test('tobiano and frame white stay inside their own zones, with no floating blobs',{timeout:60000},()=>{
+  const ZONE='M24 0H150C146 20 148 40 154 56L148 120H24Z';
+  for(const[b,bs]of Object.entries(BASE))for(let sd=1;sd<=16;sd++){
+    // tobiano: one white, its zone (all but the head) with rounded shields of colour taken out of it
+    const t=pic({...bs,...LOOKS.tobiano},sd),m=t.match(/<mask id="hT">(.*?)<\/mask>/);assert.ok(m,b+' '+sd+' tobiano zone');
+    assert.deepEqual([...m[1].matchAll(/fill="#fff"/g)].length,1);assert.ok(m[1].startsWith(`<path d="${ZONE}" fill="#fff"/>`));
+    assert.deepEqual(whites(t).filter(w=>!w.includes('class="face"')),['d="M24 0H192V142H24Z" mask="url(#hT)"'],b+' '+sd+': tobiano white is only its zone');
+    // frame: jagged white across the middle of the side, never over the back, the belly, the hindquarters or the legs
+    const f=pic({...bs,...LOOKS.frame},sd),fw=whites(f).filter(w=>!w.includes('class="face"'));
+    assert.ok(fw.every(w=>w.startsWith('class="frame"')),b+' '+sd+': frame white is only the frame');
+    for(const w of fw){const n=nums(w.match(/d="([^"]*)"/)[1]);for(let i=0;i<n.length;i+=2)assert.ok(n[i]>=58&&n[i]<=150&&n[i+1]>=55&&n[i+1]<=92,`${b} ${sd}: frame at ${n[i]},${n[i+1]}`);}}});
+test('leopard spots get smaller toward the head and down the legs',{timeout:60000},()=>{
+  for(const[b,bs]of Object.entries(BASE))for(let sd=1;sd<=8;sd++){const sp=spotList(pic({...bs,...LOOKS.leopard},sd)),mean=a=>a.reduce((s,x)=>s+x.r,0)/a.length;
+    const head=sp.filter(s=>s.x>150),legs=sp.filter(s=>s.y>100),body=sp.filter(s=>s.x>=64&&s.x<=126&&s.y>=56&&s.y<=96);
+    assert.ok(body.length>=5&&legs.length>=4,b+' '+sd+' spots everywhere');assert.ok(mean(legs)<mean(body)*.75,b+' '+sd+' legs');
+    if(head.length)assert.ok(mean(head)<mean(body)*.75,b+' '+sd+' head');}});
+test('silver draws nothing on a chestnut, flaxen only on a chestnut; adult greys hide the new looks of the colour under them',{timeout:60000},()=>{
+  const flax={flaxen:['Fl2','Fl2']};
+  for(const sd of[1,2,3]){assert.equal(pic({...BASE.chestnut,...LOOKS.silver},sd),pic(BASE.chestnut,sd),'no silver on chestnut');
+    assert.notEqual(pic({...BASE.chestnut,...flax},sd),pic(BASE.chestnut,sd),'flaxen on chestnut');
+    for(const b of['bay','black']){assert.equal(pic({...BASE[b],...flax},sd),pic(BASE[b],sd),'no flaxen on '+b);
+      const z=pic({...BASE[b],...LOOKS.silver},sd);assert.ok(z.includes('stroke-width="2.6"')&&z.includes('stroke-width="3.5"'),'silver roots on '+b);}
+    assert.ok(!pic({...BASE.chestnut,...LOOKS.silver},sd).includes('stroke-width="2.6"'),'no silver roots on chestnut');
+    // fully grey: no roan cast, corn spots or V, no silver roots, no flaxen, the same picture whatever is under it
+    const grey=pic({grey:['G3','N']},sd,true);
+    for(const[b,bs]of Object.entries(BASE))for(const spec of[LOOKS.roan,LOOKS.silver,flax,{...LOOKS.roan,...LOOKS.sooty,dun:['D','d2']}])assert.equal(pic({...bs,...spec,grey:['G3','N']},sd,true),grey,b+' adult grey');}});
 test('a blended foal name never has three consonants in a row; two-word names keep the parents\' own words',()=>{
   const N=['Thunder','Wren','Black Allan','Copano Rickey','Linden','Shadowfax','Buttermilk','Ashton','Heron','Jessica','Domino','Black Beauty','Fable','Sparkplug','Northstar','Christopher','Strider','Gwynn','Mxyzptlk','Ixora'];
   const words=new Set(N.flatMap(n=>n.split(' ')));let n=0;

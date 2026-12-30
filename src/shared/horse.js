@@ -16,6 +16,22 @@ const TAIL='M44 50C34 48 26 56 24 70C22 86 27 98 20 114C29 113 36 104 37 92C38 8
 // the two halves of a two-coloured tail: each runs the whole length from the dock (the dark hair lies under the white)
 const TAIL_IN='M42 57C37 66 37 80 37 92C36 104 29 112 20 114C25 104 28 92 29 80C30 70 35 62 42 57Z',TAIL_OUT='M44 50C34 48 26 56 24 70C22 86 27 98 20 114C24 102 25 88 28 74C30 62 36 54 44 52Z';
 const STRANDS='M41 55C33 64 31 80 30 94C29 104 25 110 21 113M37 54C30 62 28 76 27 90M150 10C142 14 136 22 130 31C124 39 116 46 109 50M146 19C140 27 134 37 127 45';
+// Where roan's white hairs go: the body, the neck, the tops of the legs (never below the knees and hocks) and a touch on
+// the cheek; the rest of the head stays coloured. [cx, cy, rx, ry] before each horse's own jitter.
+const ROAN=[[88,72,56,32],[52,70,20,22],[132,42,14,24],[48,96,8,10],[138,96,8,10],[162,42,6,5]];
+// The leopard complex's patchy roaning: zones its uneven patches fall in
+const VZ=[[92,70,40,22],[56,64,18,18],[130,46,14,22],[96,56,40,10]];
+// Frame's zones, in the order its white reaches them: the barrel, the lower neck, the shoulder, the flank [cx, cy, size]
+const FRAME=[[96,74,1],[136,64,.45],[122,72,.7],[82,72,.7]];
+// A frame splotch: long and level, its top and bottom edges jagged with teeth running sideways, kept off the back, the
+// belly and the legs.
+const frameShape=(R,cx,cy,hw,hh)=>{const top=[],bot=[],n=6,cl=([x,y])=>[Math.max(58,Math.min(150,x)),Math.max(55,Math.min(92,y))];
+  for(let i=0;i<=n;i++){const t=-1+2*i/n,x=cx+t*hw,h=hh*Math.sqrt(Math.max(.05,1-t*t)),lean=hw/n*.7*(t<0?-1:1);
+    top.push([x+lean,cy-h*(.8+R()*.35)],[x,cy-h*(.4+R()*.25)]);bot.push([x,cy+h*(.4+R()*.25)],[x+lean,cy+h*(.75+R()*.3)]);}
+  return poly([[cx-hw*1.15,cy+(R()-.5)*hh*.4],...top,[cx+hw*1.15,cy+(R()-.5)*hh*.4],...bot.reverse()].map(cl));};
+// places for spots, spread evenly (no two too close) over areas given as [cx, cy, rx, ry, weight]
+const scatter=(R,n,areas,gap)=>{const out=[],tot=areas.reduce((s,a)=>s+a[4],0);for(let t=0;out.length<n&&t<n*12;t++){let w=R()*tot,a=areas[0];for(const x of areas)if((w-=x[4])<0){a=x;break;}
+  const an=R()*Math.PI*2,d=Math.sqrt(R()),x=a[0]+Math.cos(an)*a[2]*d,y=a[1]+Math.sin(an)*a[3]*d;if(out.every(([u,v])=>Math.hypot(u-x,v-y)>gap))out.push([x,y]);}return out;};
 const MUZZLE='M176 36L190 40L190 60L172 58Z';
 const W='#fbf8f2',WF='#e6e1d8',PINK='#e8b3a4';
 const mix=(a,b,k)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-k)+parseInt(b.substr(i,2),16)*k).toString(16).padStart(2,'0')).join('');
@@ -48,7 +64,8 @@ function legShape(R,i,t,kind){const x=legX(i,t);
 function look(g,adult=false){
   const s=shows(g),pg=s.pigment,ph=id=>s[id]?.[0],on=id=>s[id]?.[2]?s[id][0]:null; // on: the outcome shows (before masks)
   const base=pg.eumelanin==='absent'?0:pg.eumelanin==='points'?1:2;
-  let r=['#a9542a','#8c4a27','#8c4a27'][base],k='#211a18',kb='#2b2727',hair=null,eye='#17110f',skin=null,freckle=false;
+  // checked against a painter's swatches: sorrel/bright chestnut, blood bay, and a black that is a cool blue-black, never pure
+  let r=['#a9542a','#8c4a27','#8c4a27'][base],k='#211a18',kb='#29282d',hair=null,eye='#17110f',skin=null,freckle=false;
   // MATP: cream (one copy: red to gold, black barely), two creams and their look-alikes (both pigments very pale, pink
   // skin; blue eyes for two creams, blue or green for cream with pearl), pearl (both diluted, apricot, pale skin)
   const m=on('matp');
@@ -65,15 +82,18 @@ function look(g,adult=false){
   let b=base===2?kb:r,p=base===0?mix(r,'#000000',.12):k,mn=base===0?mix(r,'#000000',.15):mix(k,'#000000',.12);
   // Shade decides how far black spreads over a bay. Its outcomes are "silent" in the data (no coat change of their own),
   // but each one's description says what it does on a bay, so it is drawn on bays only.
+  // Silver: black walked toward chocolate on the body (a desaturated brown on a black, never black), most of the way to
+  // flaxen on the long hair, so the mane is cream with darker roots, never pure white; the legs go chocolate. Red is left
+  // alone, so on a chestnut it draws nothing.
+  const zv=base>=1&&on('silver'),kk=zv?mix(k,'#665248',.72):k;
   const sh=base===1&&!m?ph('shade'):null;
-  if(sh==='lightest')b=mix(b,'#b0501f',.45);else if(sh==='light')b=mix(b,'#a24c22',.25);else if(sh==='dark')b=mix(b,k,.45);else if(sh==='darkest')b=mix(b,k,.8);
-  // silver: black to chocolate on the body, most of the way to flaxen on the long hair; red is left alone
-  if(on('silver')){if(base===2)b=mix(b,'#6b4f3e',.75);p=mix(p,'#6b4f3e',.45);mn='#ddd5c6';}
+  if(sh==='lightest')b=mix(b,'#b0501f',.45);else if(sh==='light')b=mix(b,'#a24c22',.25);else if(sh==='dark')b=mix(b,kk,.45);else if(sh==='darkest')b=mix(b,kk,.8);
+  if(zv){if(base===2)b=mix(b,'#665248',.75);p=mix(kk,'#9a7a62',sh==='dark'||sh==='darkest'?.5:.3);mn=mix(kk,'#efe0bf',.84);}
   if(hair)mn=hair;
   const fl=on('flaxen');if(fl)mn=mix(mn,'#f3e2b5',{'mild-flaxen':.3,flaxen:.6,'strong-flaxen':.8,'extreme-flaxen':.92}[fl]);
   // Dun: the body lightened, head, legs, mane and tail spared, with primitive marks; nd1 gives the marks alone.
   const du=on('dun');let stripe=null;
-  if(du==='dun'){b=mix(b,base===2?'#a9a39c':'#f0d7b0',base===2?.55:.45);stripe=mix(base===0?mix(r,'#000000',.25):k,'#000000',.1);}
+  if(du==='dun'){b=mix(b,base===2?'#b3a28f':'#f0d7b0',base===2?.55:.45);stripe=mix(base===0?mix(r,'#000000',.25):k,'#000000',.1);}
   if(du==='primitive-marks')stripe=mix(base===0?r:k,'#000000',.3);
   const so=on('sooty'),pa=on('pangare');
   // White patterns: each is a flag for horseSVG, from the outcome that shows.
@@ -82,13 +102,13 @@ function look(g,adult=false){
   // Grey: drawn part-way grey (a young horse, its colour still showing), or fully grey with Adult greys.
   if(on('grey')){if(adult){gr=2;b='#d9d6d0';p='#bdb9b2';mn='#ebe8e2';}else gr=1;}
   if(kit==='dominant-white'){b=W;p='#efebe4';mn='#faf8f4';stripe=null;gr=0;wh=true;skin=PINK;} // white all over from birth, pink skin
-  const L={b,p,m:mn,base,eye,skin,freckle,stripe,gr,wh,sh,so,pa,
+  const L={b,p,m:mn,base,eye,skin,freckle,stripe,gr,wh,sh,so,pa,zr:zv?kk:null,
     to:!wh&&on('tobiano')==='tobiano',fr:!wh&&on('ednrb')==='frame-overo',kit:wh?null:kit,spl:wh?[]:spl,mk:wh?null:on('markings'),
     ro:!wh&&on('roan')==='roan',rb:wh?null:on('rabicano'),br:!wh&&on('brindle')==='brindle',ma:!wh&&on('manchado')==='manchado',lp:wh?null:lp,
     lpEye:!!lp,pale:!!skin&&!freckle};
   // Fully grey, nothing of the colour under the grey can be seen: not the base, a dilution, its skin and eyes, or the
   // white hairs roan and rabicano mix in. White patterns still show, as they always have.
-  if(gr===2)Object.assign(L,{base:-1,eye:'#17110f',skin:null,freckle:false,stripe:null,sh:null,so:null,pa:null,ro:false,rb:null,pale:false});
+  if(gr===2)Object.assign(L,{base:-1,eye:'#17110f',skin:null,freckle:false,stripe:null,sh:null,so:null,pa:null,zr:null,ro:false,rb:null,pale:false});
   return L;
 }
 let _h=0;
@@ -110,7 +130,8 @@ function horseSVG(g,label,seed=0,adult=false){
   let st=0;
   if(L.gr===1){st=.2+S(1)()*.65;b=mix(b,'#9d9a96',st*.55);b=mix(b,'#dcd9d3',Math.max(0,st-.35)*1.1);p=mix(p,'#8d8984',st*.45);mn=mix(mn,'#e2ded8',st*.7);}
   if(L.gr===2)st=1;
-  const far=mix(b,'#000000',.22),farP=mix(p,'#000000',.2),shade=mix(b,'#000000',.3);
+  // shadows lean cool (blue-black), highlights warm, as a painter lays them
+  const far=mix(b,'#0e1424',.24),farP=mix(p,'#0e1424',.22),shade=mix(b,'#0e1424',.32);
   const gr=(n,a,c)=>`<linearGradient id="${id+n}" x1="0" y1="78" x2="0" y2="140" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="${a}"/><stop offset=".52" stop-color="${c}"/></linearGradient>`;
   defs.push(gr('a',b,p),gr('f',far,farP));
   // ---- white on the legs and the face, from every gene that puts it there ----
@@ -177,32 +198,46 @@ function horseSVG(g,label,seed=0,adult=false){
   // the area mixed-in white hairs cover, fading out at its edges: [cx, cy, rx, ry] ellipses
   let nm=0;const fade=(els,fill,o=1)=>{const k=id+'m'+(nm++);defs.push(`<mask id="${k}">${els.map(([x,y,rx,ry])=>`<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="${sf('#ffffff',1)}"/>`).join('')}</mask>`);
     return `<path d="M24 0H192V142H24Z" fill="${fill}" mask="url(#${k})"${o<1?` opacity="${n1(o)}"`:''}/>`;};
-  // roan: evenly through the body; head, lower legs, mane and tail stay coloured
-  if(L.ro){const d=S(8)(),body=[[90,72,70,36],[136,40,18,30]];inner+=fade(body,W,.22+d*.15)+fade(body,ticks(d));}
+  // Roan: white hairs mixed through the body and neck, a touch on the cheek; the rest of the head, the legs below the knees
+  // and hocks, the mane and tail stay coloured (the data). How thick is the horse's own, a little uneven. White over red
+  // reads pink, over black blue, both on a seal bay. Laid over dun stripes and sooty, under every pinto white. A heavy roan
+  // keeps a dark inverted V on the upper legs, and now and then solid "corn spots" are left on the flank.
+  if(L.ro){const R=S(8),d=R(),dk=L.sh==='dark'||L.sh==='darkest',cast=L.base===2?'#e2e8f3':L.base===1&&dk?'#eee4ec':'#f7e3df';
+    const area=ROAN.map(([x,y,rx,ry])=>[x+(R()-.5)*6,y+(R()-.5)*4,rx*(.85+R()*.2),ry*(.85+R()*.2)]);
+    inner+=fade(area,cast,.2+d*.22)+fade(area,ticks(d));
+    if(d>.6)inner+=`<path d="M42 93L48 104L54 93M132 93L138 104L144 93" fill="none" stroke="${p}" stroke-width="3" opacity=".5" stroke-linejoin="round"/>`;
+    if(R()<.25)inner+=scatter(R,2+Math.floor(R()*3),[[70,74,14,10,1]],6).map(([x,y])=>blob(x,y,3+R()*2.5,2.5+R()*2,b,.85)).join('');}
   // rabicano: ticking from the flank and tail dock forward; the strong one has broken rib bars
   if(L.rb){const d=S(9)(),sr=L.rb==='strong-rabicano',R=S(10);inner+=fade([[58+R()*8,80,sr?44:30,sr?26:18],[46,64,12,14]],ticks(d))
     +(sr?`<g stroke="${W}" stroke-width="1.6" opacity=".7">${[82,90,98,106].map(x=>`<path d="M${x} 66L${x-2} 76M${x-1} 80L${x-3} 90"/>`).join('')}</g>`:'');}
-  // grey: lighter over the head first; dapples of even size with defined, star-ish edges over the barrel, shoulder and
-  // hindquarters in the middle stages, fading as the coat whitens
-  if(st){const RG=S(11),light=mix(b,'#ffffff',.45),dap=st===1?(RG()<.5?.25:0):st<.3?.25:st<.75?.7:.4;
+  // grey: lighter over the head first; dapples in the middle stages, fading as the coat whitens. Three layers: dark smudges
+  // laid first, lighter dots in the holes between them with star-ish edges, and the field's edge faded. Large and regular
+  // over the hindquarters, smaller and broken toward the shoulder, the belly and the legs.
+  if(st){const RG=S(11),light=mix(b,'#ffffff',.45),dark=mix(b,'#3a3d48',.35),dap=st===1?(RG()<.5?.25:0):st<.3?.25:st<.75?.7:.4;
     inner+=blob(166,30,22,19,mix(b,'#ffffff',.3),Math.min(.8,st*1.1));
-    if(dap){const z=n1(14+RG()*6),c=z/3,star=(cx,cy)=>poly(ring(RG,cx,cy,c*.36,c*.33,8,.35,RG()));let d='';
-      for(let i=0;i<3;i++)for(let j=0;j<3;j++)d+=star((i+.5+(RG()-.5)*.3)*c,(j+.5+(RG()-.5)*.3)*c);
-      defs.push(`<pattern id="${id}d" width="${z}" height="${z}" patternUnits="userSpaceOnUse" patternTransform="rotate(${n1(RG()*40)})"><path d="${d}" fill="${light}"/></pattern>`);
-      inner+=fade([[94,72,52,24],[56,66,20,20],[130,66,14,18]],`url(#${id}d)`,dap);}}
+    if(dap){const tile=(k,z,jag)=>{const c=z/3,star=(cx,cy)=>poly(ring(RG,cx,cy,c*.36,c*.33,8,jag,RG()));let d='';
+        for(let i=0;i<3;i++)for(let j=0;j<3;j++)d+=star((i+.5+(RG()-.5)*.3)*c,(j+.5+(RG()-.5)*.3)*c);
+        defs.push(`<pattern id="${id}${k}" width="${z}" height="${z}" patternUnits="userSpaceOnUse" patternTransform="rotate(${n1(RG()*40)})"><rect width="${z}" height="${z}" fill="${dark}" opacity=".3"/><path d="${d}" fill="${light}"/></pattern>`);return `url(#${id}${k})`;};
+      const z=14+RG()*6;
+      inner+=fade([[58,66,22,20],[84,68,18,17]],tile('d',n1(z*1.1),.2),dap)+fade([[112,72,20,15],[130,64,12,16],[94,90,28,7],[62,90,12,8]],tile('e',n1(z*.6),.8),dap*.85);}}
   // ---- white patterns ----
   // The round dark spots of the leopard complex: their edges radiate unevenly from the middle, the hairs lying with the
   // coat, by a different amount on each spot. Three shapes per horse, reused for every spot.
-  let spots=null;const spotUse=(R,x,y,r,white)=>{if(!spots){spots=id+'p';const RP=S(12);
-      defs.push(`<radialGradient id="${spots}g"><stop offset=".58" stop-color="${b}"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient><radialGradient id="${spots}w"><stop offset=".45" stop-color="${W}"/><stop offset="1" stop-color="${W}" stop-opacity="0"/></radialGradient>`
-        +[.3,.5,.75].map((j,i)=>`<path id="${spots+i}" d="${poly(ring(RP,0,0,1,1,16,j))}"/>`).join(''));}
-    return `<use href="#${spots+Math.floor(R()*3)}" fill="url(#${spots}${white?'w':'g'})" transform="translate(${n1(x)} ${n1(y)}) rotate(${Math.round(-30+R()*40)}) scale(${n1(r*(1+R()*.35))} ${n1(r*(.8+R()*.2))})"/>`;};
-  // places for spots, spread evenly (no two too close) over areas given as [cx, cy, rx, ry, weight]
-  const scatter=(R,n,areas,gap)=>{const out=[],tot=areas.reduce((s,a)=>s+a[4],0);for(let t=0;out.length<n&&t<n*12;t++){let w=R()*tot,a=areas[0];for(const x of areas)if((w-=x[4])<0){a=x;break;}
-    const an=R()*Math.PI*2,d=Math.sqrt(R()),x=a[0]+Math.cos(an)*a[2]*d,y=a[1]+Math.sin(an)*a[3]*d;if(out.every(([u,v])=>Math.hypot(u-x,v-y)>gap))out.push([x,y]);}return out;};
+  // Fills, made when first used: g the base colour, w white, and on the spotted leopard outcomes only, k a keyhole (a hole
+  // in the white, so the coat shows through with its own shading), o an overlay (a deeper shade of the body, never black)
+  // and h a halo (a greyish ring of mapped skin round a keyhole spot).
+  let spots=null;const sk={},halo=mix(mix(b,'#6c6e78',.5),W,.45),sg=(c,a)=>`<stop offset="${a}" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/>`;
+  const FILL={g:()=>sg(b,.58),w:()=>sg(W,.45),k:()=>sg('#000',.58),o:()=>sg(mix(b,'#140f0c',.3),.58),
+    h:()=>`<stop offset=".5" stop-color="${halo}" stop-opacity="0"/><stop offset=".74" stop-color="${halo}" stop-opacity=".6"/><stop offset="1" stop-color="${halo}" stop-opacity="0"/>`};
+  const spotAt=(R,x,y,r)=>({i:Math.floor(R()*3),x,y,a:Math.round(-30+R()*40),sx:r*(1+R()*.35),sy:r*(.8+R()*.2)});
+  const useOf=(s,k,f=1)=>{if(!spots){spots=id+'p';const RP=S(12);defs.push([.3,.5,.75].map((j,i)=>`<path id="${spots+i}" d="${poly(ring(RP,0,0,1,1,16,j))}"/>`).join(''));}
+    if(!sk[k]){sk[k]=1;defs.push(`<radialGradient id="${spots}${k}">${FILL[k]()}</radialGradient>`);}
+    return `<use href="#${spots+s.i}" fill="url(#${spots}${k})" transform="translate(${n1(s.x)} ${n1(s.y)}) rotate(${s.a}) scale(${n1(s.sx*f)} ${n1(s.sy*f)})"/>`;};
+  const spotUse=(R,x,y,r,white)=>useOf(spotAt(R,x,y,r),white?'w':'g');
   const WHOLE=[[92,72,54,24,10],[138,42,12,20,3],[168,32,9,14,2],[56,76,14,20,3]];
-  // varnish: the colour kept over the bones - cheekbone, shoulder, elbow, hip, stifle, knee
-  const varnish=(R,o)=>[[171,40,6,5],[128,64,8,10],[126,88,6,5],[56,58,8,7],[64,84,6,6],[139,108,4,5],[46,104,4,5]].map(([x,y,rx,ry])=>blob(x+(R()-.5)*3,y+(R()-.5)*3,rx*(.8+R()*.5),ry*(.8+R()*.5),b,o)).join('');
+  // varnish: the colour kept over the bones the outcome names - cheekbone, shoulder, hip, the front of the knee, and on
+  // varnish roan the elbow and stifle too
+  const varnish=(R,o,v)=>`<g class="varnish">${[[171,40,6,5],[128,62,8,10],[56,58,8,7],[143,110,3.5,7],...(v?[[126,88,6,5],[64,84,6,6]]:[])].map(([x,y,rx,ry])=>blob(x+(R()-.5)*3,y+(R()-.5)*3,rx*(.8+R()*.5),ry*(.8+R()*.5),b,o)).join('')}</g>`;
   // manchado: broad clean white from the top down - back, crest, shoulder, croup - with smooth rounded islands of the base
   // colour left in it; the head, underside of the neck, belly and lower legs stay coloured
   if(L.ma){const R=S(13),e=.4+R()*.5,top=[];for(let x=30;x<=150;x+=12)top.push([x,58+e*22+(R()-.5)*8-(x>120?(x-120)*.5:0)]);
@@ -211,19 +246,34 @@ function horseSVG(g,label,seed=0,adult=false){
   // the leopard complex, by what PATN1 and PATN2 make of it
   const LP=L.lp,RP=S(14);
   if(LP==='mottled'||LP==='varnish-roan'){const v=LP==='varnish-roan',d=RP();
-    // uneven roaning that keeps its colour over the bones; varnish roan whitens heavily, the head too
-    const area=v?[[92,70,74,38],[160,32,26,24]]:[[70+RP()*10,72,40,24]];
-    inner+=fade(area,W,v?.5:.15)+fade(area,ticks(.5+d*.5))+varnish(RP,v?.95:.6);
+    // patchy, uneven roaning (never roan's even mix), over the forehead too, keeping its colour over the bones; varnish
+    // roan whitens heavily and reaches down the legs
+    const area=[[160,22,10,9],...Array.from({length:v?8:5},()=>{const a=VZ[Math.floor(RP()*VZ.length)];return[a[0]+(RP()-.5)*a[2],a[1]+(RP()-.5)*a[3],a[2]*(.6+RP()*.5),a[3]*(.6+RP()*.5)];})];
+    if(v)area.push([48,102,8,9],[138,102,8,9]);
+    inner+=fade(area,W,v?.55:.18)+fade(area,ticks(.5+d*.5))+varnish(RP,v?.95:.6,v);
     inner+=scatter(RP,v?4:7,[[70,68,30,16,3]],5).map(([x,y])=>spotUse(RP,x,y,.8+RP()*.8,true)).join('');} // a scatter of small white spots
-  const spotted=(n,areas,sz)=>scatter(RP,n,areas,sz*1.6).map(([x,y])=>spotUse(RP,x,y,sz*(.6+RP()*.6))).join('');
-  if(LP==='leopard'){const sz=1.8+RP()*2.2;inner+=`<path d="M24 0H192V142H24Z" fill="${W}"/>`+spotted(Math.round(110/sz/sz*4+8),WHOLE,sz);}
-  if(LP==='fewspot')inner+=`<path d="M24 0H192V142H24Z" fill="${W}"/>`+spotted(3+Math.floor(RP()*5),[[66,82,8,6,2],[124,88,5,4,1],[62,70,10,8,1]],1.4+RP());
+  // The dark spots of the spotted outcomes: each horse has its own mix of keyholes, overlays and halos, and the spots get
+  // smaller toward the head and down the legs, larger over the hindquarters.
+  const MIX=/^(leopard|fewspot|blanket|semi-leopard)$/.test(LP)?{o:RP()<.45?.15+RP()*.35:0,h:RP()<.5?.25+RP()*.5:0}:null;
+  const sizeAt=(x,y)=>x>150?.55:x>126&&y<60?.75:y>96?.6:x<64?1.12:1;
+  let keys='',tops='',lpSz=0;
+  const spotted=(n,areas,sz)=>{lpSz=sz;for(const[x,y]of scatter(RP,n,areas,sz*1.6)){const s=spotAt(RP,x,y,sz*(.6+RP()*.6)*sizeAt(x,y));
+    if(RP()<MIX.o)tops+=useOf(s,'o');else{keys+=useOf(s,'k');if(RP()<MIX.h)tops+=useOf(s,'h',1.5);}}};
+  // the white with its keyhole spots cut out of it, then the halos and overlays on top
+  const sheet=d=>{if(keys)defs.push(`<mask id="${id}K"><path d="M24 0H192V142H24Z" fill="#fff"/>${keys}</mask>`);
+    return `<path d="${d}" fill="${W}"${keys?` mask="url(#${id}K)"`:''}/>`+tops;};
+  if(LP==='leopard'){const sz=1.8+RP()*2.2;spotted(Math.round(110/sz/sz*4+8),WHOLE,sz);inner+=sheet('M24 0H192V142H24Z');}
+  // fewspot: almost all white, a handful of small spots left, usually on the flank, elbow and stifle, their colour soft at the edge
+  if(LP==='fewspot'){const rem=[[126,88,6,5],[64,84,7,6],[70,70,8,6]].filter(()=>RP()<.6);
+    spotted(3+Math.floor(RP()*5),[[66,82,8,6,2],[124,88,5,4,1],[62,70,10,8,1]],1.4+RP());inner+=sheet('M24 0H192V142H24Z')+rem.map(([x,y,rx,ry])=>blob(x,y,rx,ry,b,.4)).join('');}
   if(LP==='blanket'||LP==='snowcap'||LP==='semi-leopard'){
-    // a white sheet over the hips and croup, reaching forward over the barrel on a semi-leopard, its front edge broken
-    const fx=LP==='semi-leopard'?118+RP()*20:72+RP()*36,j=()=>(RP()-.5)*8;
-    inner+=`<path d="${smooth([[20,30],[fx+j(),36],[fx+j(),56],[fx-4+j(),68],[fx-12+j(),78],[fx-24,86],[66,96],[54,100],[36,98],[20,84]])}" fill="${W}"/>`;
-    inner+=scatter(RP,6,[[fx-4,66,4,18,1]],3).map(([x,y])=>spotUse(RP,x+5,y,.8+RP()*.9,true)).join('');
-    if(LP!=='snowcap'){const sz=1.6+RP()*1.8;inner+=spotted(Math.round((fx-30)/sz/2.2),[[(fx+30)/2,70,(fx-36)/2,18,1]],sz);}}
+    // a white sheet over the hips and croup in one of three strengths (the hips; to the loin; to the back of the barrel),
+    // reaching forward over the barrel on a semi-leopard, its front edge broken
+    const fx=LP==='semi-leopard'?118+RP()*20:[64,84,104][Math.floor(RP()*3)]+(RP()-.5)*10,j=()=>(RP()-.5)*8;
+    const sheetD=smooth([[20,30],[fx+j(),36],[fx+j(),56],[fx-4+j(),68],[fx-12+j(),78],[fx-24,86],[66,96],[54,100],[36,98],[20,84]]);
+    const front=scatter(RP,6,[[fx-4,66,4,18,1]],3).map(([x,y])=>spotUse(RP,x+5,y,.8+RP()*.9,true)).join('');
+    if(LP!=='snowcap'){const sz=1.6+RP()*1.8;spotted(Math.max(3,Math.round((fx-30)/sz/2.2)),[[(fx+30)/2,70,(fx-36)/2,18,1]],sz);}
+    inner+=sheet(sheetD)+front;}
   // sabino: the belly white, jagged and roaned at its edge, rising up the sides with more white; at the top of the
   // range all white but for a few roaned remnants about the head and body
   if(sbE>=.12){const R=S(15);
@@ -241,19 +291,27 @@ function horseSVG(g,label,seed=0,adult=false){
   // upright patches running down into the white legs; extensive: white with coloured shields on the chest and flank.
   // The head stays coloured.
   let maneW=false;
-  if(L.to){const R=RT,c=[];
-    if(toE>.72){inner+=`<path d="M24 0H150C146 20 148 40 154 56L148 120H24Z" fill="${W}"/>`;maneW=true;
-      let sh=smooth(ring(R,134+R()*6,70+R()*6,8+R()*5,12+R()*6,9,.3))+smooth(ring(R,58+R()*14,66+R()*6,10+R()*6,13+R()*6,9,.3));
-      if(R()<.5)sh+=smooth(ring(R,140,40,5+R()*3,9+R()*4,8,.3,-.6));inner+=`<path d="${sh}" fill="${b}"/>`;}
-    else{if(toE<.3){c.push([116+R()*12,54,3+toE*14,16+R()*6]);if(R()<.5)c.push([40,60,5+R()*4,8+R()*4]);}
-      else{const n=2+Math.floor(R()*3);for(let i=0;i<n;i++)c.push([48+(i+R()*.8)*92/n,58+R()*10,6+toE*16+R()*6,22+toE*22+R()*8]);}
-      inner+=`<path d="${c.map(([x,y,rx,ry])=>smooth(ring(R,x,y,rx,ry,9,.35))).join('')}" fill="${W}"/>`;maneW=c.some(([x,y,rx])=>x+rx>122);
-      // the odd "ink spot" of colour inside the white, which goes with tobiano without being explained by it
-      if(toE>.4&&R()<.35){const[x,y]=c[0];inner+=Array.from({length:2+Math.floor(R()*3)},()=>spotUse(R,x+(R()-.5)*8,y+(R()-.5)*12,.9+R()*.8)).join('');}}}
+  // Drawn as its zone (everything but the head) with rounded shields of colour left in it, so the white is never a floating
+  // blob: it crosses the topline at one to three places (the withers most often first) and rises from the legs, its edges
+  // concave and pointed where two shields meet, and it spreads down and across as the shields shrink.
+  if(L.to){const R=RT,lo=1-toE,cand=[116+R()*6,80+R()*10,40+R()*4],nC=toE<.3?1:toE<.6?2:3;
+    const cr=(R()<.65?cand:[cand[1],cand[0],cand[2]]).slice(0,nC).sort((a,b)=>a-b),edges=[24,...cr];if(cr[cr.length-1]<110)edges.push(126);
+    let sh='';const bot=lerp(96,118,lo),top=lerp(56,30,lo),cy=(bot+top)/2,ry=(bot-top)/2;
+    for(let i=0;i<edges.length-1;i++){const x0=edges[i],x1=edges[i+1],rx=(x1-x0)/2+9-toE*14;if(rx>5)sh+=smooth(ring(R,(x0+x1)/2+(R()-.5)*3,cy,rx,ry,12,.1).map(([x,y])=>{const c=(x0+x1)/2,u=(x-c)/rx,v=(y-cy)/ry,f=Math.pow(Math.abs(u)**2.4+Math.abs(v)**2.4,-1/2.4)*Math.hypot(u,v)||1;return[c+(x-c)*f,cy+(y-cy)*f];}));}
+    // the neck and chest: a shield along the neck that shrinks toward the throat as the white spreads
+    const nx=lerp(150,cr[cr.length-1]>=110?cr[cr.length-1]+16:136,Math.min(1,lo*1.3));
+    if(lo>.12)sh+=smooth(ring(R,nx+2,lerp(30,52,(150-nx)/34),16+lo*22,10+lo*16,10,.12,-.85));
+    if(lo>.25)sh+=smooth(ring(R,138,72,10+lo*8,14+lo*14,10,.12));
+    defs.push(`<mask id="${id}T"><path d="M24 0H150C146 20 148 40 154 56L148 120H24Z" fill="#fff"/><path d="${sh}" fill="#000"/></mask>`);
+    inner+=`<path d="M24 0H192V142H24Z" fill="${W}" mask="url(#${id}T)"/>`;
+    maneW=toE>.72||cr[cr.length-1]>=110&&toE>.25;
+    // the odd "ink spot" of colour inside the white, which goes with tobiano without being explained by it
+    if(toE>.4&&R()<.35){const x=cr[0];inner+=Array.from({length:2+Math.floor(R()*3)},()=>spotUse(R,x+(R()-.5)*6,56+R()*10,.9+R()*.8)).join('');}}
   // frame: big jagged splotches across the middle of the side and the lower neck, never over the back, rarely to the belly
-  if(L.fr&&frE>.2){const R=RO,n=frE<.4?1:1+Math.floor(R()*3);let d='';
-    for(let i=0;i<n;i++){const ry=4+frE*9,cy=Math.max(58+ry,Math.min(90-ry,72+(R()-.5)*14));d+=poly(ring(R,66+R()*58,cy,8+frE*22,ry,14,.7));}
-    if(frE>.3&&R()<.6)d+=poly(ring(R,136+R()*4,60,4+frE*4,5+frE*5,10,.6));inner+=`<path d="${d}" fill="${W}"/>`;}
+  // It grows out from the middle of the barrel, then the lower neck, shoulder and flank, its edges jagged and running sideways.
+  if(L.fr&&frE>.2){const R=RO,n=frE<.4?1:frE<.7?2+(R()<.5):4;let d='';
+    for(let i=0;i<n;i++){const[cx,cy,w]=FRAME[i];d+=frameShape(R,cx+(R()-.5)*6,cy+(R()-.5)*4,(10+frE*22)*w,(4+frE*8)*Math.sqrt(w));}
+    inner+=`<path class="frame" d="${d}" fill="${W}"/>`;}
   // ---- the face: its white, then the muzzle's skin (pink under white or a pale coat, mottled for champagne) ----
   let pinkNose=false;
   inner+=`<path d="${MUZZLE}" fill="${L.skin||'#1f1917'}" opacity="${L.skin?.7:L.base===0?.15:.35}"/>`;
@@ -263,19 +321,21 @@ function horseSVG(g,label,seed=0,adult=false){
     if(lvl===2)d+=faceBand(R,1.6+R()*.6,6.4+R()*1.6,1.8+R()*.6,2+R()*.8,jag);
     if(lvl===3){d+=sp?faceBand(R,.8+R(),9.4,3+R()*2,9+R()*3,0):faceBand(R,.4+R()*.6,8.8,4+R()*2,6+R()*2.5,jag);pinkNose=true;}
     if(lvl===4){d+=faceBand(R,0,9.8,8.5+R()*3,11+R()*4,jag);pinkNose=true;}
-    inner+=`<path d="${d}" fill="${W}"/>`;}
+    inner+=`<path class="face" d="${d}" fill="${W}"/>`;}
   if(pinkNose)inner+=blob(184.5,50.5,face.lvl===1?3:7,face.lvl===1?3.5:8,L.skin||PINK,.85); // pink skin shows through white on the muzzle
   else if(L.gr&&!L.skin)inner+=blob(181,49,8,8,'#2a2522',.55); // a grey's muzzle and eye skin stay dark
   if(L.gr&&!L.skin)inner+=blob(163.5,27,3.6,3.2,'#2a2522',.45);
   if(L.freckle){const R=S(16);inner+=[0,1,2,3,4,5,6,7,8].map(i=>blob(i<6?174+R()*13:157+R()*12,i<6?42+R()*13:22+R()*10,1+R()*1.4,.8+R(),'#7a5048',.8)).join('');}
   // ---- volume, laid over everything ----
-  defs.push(`<linearGradient id="${id}v" x1="0" y1="72" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1a1008" stop-opacity="0"/><stop offset="1" stop-color="#1a1008" stop-opacity=".26"/></linearGradient>`);
-  inner+=`<path d="M24 60H160V106H24Z" fill="url(#${id}v)"/>`+blob(78,53,34,6,'#ffffff',.3)+`<path d="M135 56C128 66 125 76 127 88M70 56C61 64 59 76 65 88" fill="none" stroke="#000" stroke-width="1.2" opacity=".1"/>`;
+  defs.push(`<linearGradient id="${id}v" x1="0" y1="72" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#121a30" stop-opacity="0"/><stop offset="1" stop-color="#121a30" stop-opacity=".26"/></linearGradient>`);
+  inner+=`<path d="M24 60H160V106H24Z" fill="url(#${id}v)"/>`+blob(78,53,34,6,'#fff0d4',.32)+`<path d="M135 56C128 66 125 76 127 88M70 56C61 64 59 76 65 88" fill="none" stroke="#000" stroke-width="1.2" opacity=".1"/>`;
   // ---- legs: white per leg, hooves pale under white, striped on a leopard-complex horse ----
   const allWhite=LP==='leopard'||LP==='fewspot'||sbE>=.92||spE>=.95,RW=S(17),legW=legs.map((t,i)=>t&&!(allWhite&&i>1)?`<path d="${legShape(RW,i,t,kinds[i])}" fill="${i<2?WF:W}"/>`:'');
   const hoof=legs.map(t=>t&&t<134||L.pale||L.wh?'#c9ad8c':'#3a322d');
   const stripes=L.lp?`<g stroke="#2a221d" stroke-width=".9" opacity=".6"><path d="M45 134L45 140M48 134L49 140M137 134L137 140M140 134L141 140"/></g>`:'';
-  const legSpots=LP==='leopard'?scatter(RP,6,[[46,120,5,14,1],[138,120,5,14,1]],5).map(([x,y])=>spotUse(RP,x,y,1.6+RP())).join(''):'';
+  // a leopard's spots run down every leg to the hoof, small
+  const legSpot=areas=>LP==='leopard'?scatter(RP,6,areas,4).map(([x,y])=>spotUse(RP,x,y,lpSz*(.6+RP()*.6)*sizeAt(x,y))).join(''):'';
+  const legSpots=legSpot([[46,118,4,17,1],[138,118,4,17,1]]),farSpots=legSpot([[60,118,4,16,1],[128,118,4,16,1]]);
   // ---- the long hair: two-coloured where a pattern crosses it, the dark and the white both running from the dock ----
   const RH=S(18),tw=L.to&&(toE>.3||RH()<.5)?(RH()<.5?TAIL_IN:TAIL_OUT)+(toE>.72&&RH()<.5?(RH()<.5?TAIL_OUT:TAIL_IN):''):'';
   const tailW=(tw?`<path d="${tw}" fill="${W}"/>`:'')
@@ -287,11 +347,11 @@ function horseSVG(g,label,seed=0,adult=false){
   const eye=L.lpEye?`<circle cx="163.5" cy="27" r="3.6" fill="${W}"/>`:'',iris=blueEye&&L.eye==='#17110f'?'#5d9fd0':L.eye;
   return `<svg viewBox="12 0 180 146" role="img" aria-label="${label}"><defs>${defs.join('')}<clipPath id="${id}c"><path d="${BODY}"/><path d="${LEGS[2]}"/><path d="${LEGS[3]}"/></clipPath><clipPath id="${id}l"><path d="${LEGS[2]}"/><path d="${LEGS[3]}"/></clipPath><clipPath id="${id}g"><path d="${LEGS[0]}"/><path d="${LEGS[1]}"/></clipPath></defs>`
   +`<ellipse cx="96" cy="140" rx="68" ry="5" fill="#000" opacity=".18"/>`
-  +`<path d="${LEGS[0]}${LEGS[1]}" fill="url(#${id}f)"/><g clip-path="url(#${id}g)">${mealyLegs?`<path d="M40 80H140V${mealyLegs}H40Z" fill="${mix(b,'#f6e6c4',.7)}" opacity=".35"/>`:''}${legW[0]}${legW[1]}</g><path d="${HOOF[0]}${HOOF[1]}" fill="${mix(hoof[0],'#000000',.2)}"/>`
-  +`<path d="${TAIL}" fill="${mn}"/>${tailW}`
+  +`<path d="${LEGS[0]}${LEGS[1]}" fill="url(#${id}f)"/><g clip-path="url(#${id}g)">${mealyLegs?`<path d="M40 80H140V${mealyLegs}H40Z" fill="${mix(b,'#f6e6c4',.7)}" opacity=".35"/>`:''}${legW[0]}${legW[1]}${farSpots}</g><path d="${HOOF[0]}${HOOF[1]}" fill="${mix(hoof[0],'#000000',.2)}"/>`
+  +`<path d="${TAIL}" fill="${mix(mn,b,.14)}"/>${L.zr?`<path d="M43 52C36 56 33 64 33 76" fill="none" stroke="${L.zr}" stroke-width="3.5" opacity=".5"/>`:''}${tailW}`
   +`<path d="${LEGS[2]}${LEGS[3]}" fill="url(#${id}a)"/><path d="${BODY}" fill="${b}"/>`
   +`<g clip-path="url(#${id}c)">${inner}</g><g clip-path="url(#${id}l)">${legW[2]}${legW[3]}${legSpots}</g>`
-  +`<path d="${HOOF[2]}" fill="${hoof[2]}"/><path d="${HOOF[3]}" fill="${hoof[3]}"/>${stripes}<path d="${MANE}${LOCK}" fill="${mn}"/>${maneWhite}${strands}`
+  +`<path d="${HOOF[2]}" fill="${hoof[2]}"/><path d="${HOOF[3]}" fill="${hoof[3]}"/>${stripes}<path d="${MANE}${LOCK}" fill="${mn}"/>${L.zr?`<path d="M152 9C143 10 136 15 130 24C123 35 114 45 106 50" fill="none" stroke="${L.zr}" stroke-width="2.6" opacity=".55"/>`:''}${maneWhite}${strands}`
   +`<path d="M152 53C156 47 155 40 151 35" fill="none" stroke="${shade}" stroke-width="1.5" opacity=".5"/>${eye}<circle cx="163.5" cy="27" r="2.5" fill="${iris}"/><circle cx="164.2" cy="26.2" r=".8" fill="#fff"/><ellipse cx="181" cy="47" rx="1.6" ry="1.1" fill="#2a1d1a" opacity=".7"/></svg>`;
 }
 
