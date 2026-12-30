@@ -1,6 +1,7 @@
 // The puzzle page. The rules live in ../shared, and link.js talks to Discord and to our server.
 import {LOCI,coatName,geno,vetIssues,matches,possible,drawFoal} from '../shared/engine.js';
 import {horseSVG} from '../shared/horse.js';
+import {treeSVG} from '../shared/tree.js';
 import {BANK,LEVELS,MODS,dailyIndex,puzzle,points,outbred,inbredFoals,times as worth,nameOf,foalName,pl,cap} from '../shared/puzzle.js';
 import {store,today,connect,finish,scoresToday,openLink,words,people} from './link.js';
 
@@ -57,7 +58,8 @@ function card(h,small){const on=pick[h.sex]===h.id,mare=h.sex==='F';
 function render(){
   seg('mode',[['daily','Daily'],['endless','Endless']],ui.mode,v=>{ui.mode=v;saveUi();load();});
   seg('level',Object.entries(LEVELS).map(([k,[n,g]])=>[k,n+'<small>'+g+' generations</small>']),ui.level,v=>{ui.level=v;saveUi();load();});
-  seg('filter',[['all','All'],['F','Mares'],['M','Stallions']],filter,v=>{filter=v;render();});
+  seg('view',[['cards','Herd'],['tree','Family tree']],ui.view||'cards',v=>{ui.view=v;saveUi();render();});
+  seg('filter',[['all','All'],['F','Mares'],['M','Stallions']],filter,v=>{filter=v;render();});$('filter').hidden=ui.view==='tree';
   $('mods').innerHTML=MODS.map(([k,n,x])=>`<button data-mod="${k}" aria-pressed="${on(k)}"><b>×${x}</b>${n}</button>`).join('');
   const nm=coatName(P.goal);
   $('goalPic').innerHTML=horseSVG(P.goal,'Goal: '+nm,3);$('goalKind').textContent=P.healthy?'Breed a healthy':'Breed a';$('goalName').textContent=cap(nm);$('goalCode').innerHTML=P.hidden?'':goalCode();
@@ -70,9 +72,20 @@ function render(){
   let out='';
   for(let g=maxGen();g>=0;g--){const hs=G.herd.filter(h=>h.gen===g&&(showHidden||visible(h))&&(filter==='all'||h.sex===filter));
     if(!hs.length)continue;out+=`<div class="sec"><h3>${g?'Generation '+g:'Starting herd'}</h3><span>${pl(hs.length,'horse')}</span></div>`+[['F','Mares'],['M','Stallions']].map(([x,t])=>{const a=hs.filter(h=>h.sex===x);return a.length?`<h4 class="sex">${t} <span>${a.length}</span></h4><div class="herd">${a.map(h=>card(h)).join('')}</div>`:'';}).join('');}
-  $('herd').innerHTML=out||'<p>No horses to show with this filter.</p>';
+  $('herd').innerHTML=ui.view==='tree'?treeView():out||'<p>No horses to show with this filter.</p>';
   bar();
 }
+// The family tree view: one bred horse's whole family, drawn like the picture the bot posts. Tap a horse to open it.
+let treeOf=null;
+function treeView(){
+  const bred=G.herd.filter(h=>h.dam!=null);if(!bred.length)return'<p>Breed a foal to see its family tree here.</p>';
+  if(treeOf==null||!G.herd[treeOf]||G.herd[treeOf].dam==null)treeOf=bred[bred.length-1].id;
+  const t=treeSVG({P,herd:G.herd,winner:H(treeOf),points:{total:0,bonus:0},foals:G.bred},{puzzleName:'',bare:true});
+  const opts=bred.slice().reverse().map(h=>`<option value="${h.id}"${h.id===treeOf?' selected':''}>${esc(h.name)}, generation ${h.gen}</option>`).join('');
+  return `<label class="treepick">Family tree of<select id="treeOf">${opts}</select></label><div class="treeview">${t.svg.replace('<svg ',`<svg style="width:max(100%,${Math.round(t.width*.55)}px);height:auto" `)}</div>`;
+}
+document.addEventListener('change',e=>{if(e.target.id==='treeOf'){treeOf=+e.target.value;render();}});
+document.addEventListener('click',e=>{const r=e.target.closest?.('.treeview [data-see]');if(r)sheet(+r.dataset.see);});
 function marks(){document.querySelectorAll('#herd .pick').forEach(b=>{const h=H(+b.dataset.pick),on=pick[h.sex]===h.id;b.setAttribute('aria-pressed',on);b.textContent=on?'Picked':'Pick';b.closest('.card').classList.toggle('on',on);});document.querySelectorAll('#herd [data-pw]').forEach(d=>{d.innerHTML=pairNote(H(+d.dataset.pw));});}
 function bar(){
   for(const s of['F','M']){const h=pick[s]==null?null:H(pick[s]);$('s'+s).innerHTML=h?`<b>${esc(h.name)}</b>${cap(coatName(h.g))}`:`<b>${s==='F'?'Mare':'Stallion'}</b>Pick one above`;}

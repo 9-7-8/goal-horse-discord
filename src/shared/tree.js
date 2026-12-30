@@ -7,7 +7,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const wrap=(words,max,lines)=>{const out=[''];for(const w of words){const t=out[out.length-1];if(t&&(t+' '+w).length>max)out.push(w);else out[out.length-1]=t?t+' '+w:w;}
   if(out.length>lines){out.length=lines;out[lines-1]=out[lines-1].slice(0,max-1)+'…';}return out;};
 
-function treeSVG(game,{puzzleName}){
+// bare: no header and no minimum width, with a tap target on each card (the in-game family tree view).
+function treeSVG(game,{puzzleName,bare=false}){
+  const HD=bare?0:HEAD;
   const{P,herd,winner,points}=game,shown=new Set();
   let row=0,depth=0;
   // Every horse is drawn each time it comes up, with its whole family, so inbreeding and repeated pairings show
@@ -19,7 +21,7 @@ function treeSVG(game,{puzzleName}){
     if(h.dam!=null&&!n.again){shown.add(id);n.sire=lay(h.sire,d+1);n.dam=lay(h.dam,d+1);n.y=(n.sire.y+n.dam.y)/2;}else n.y=row++;
     return n;};
   const root=lay(winner.id,0);
-  const W=Math.max(PAD*2+(depth+1)*CW+depth*GX,1040),H=HEAD+PAD*2+row*CH+(row-1)*GY,x0=PAD,y0=HEAD+PAD;
+  const W=Math.max(PAD*2+(depth+1)*CW+depth*GX,bare?0:1040),H=HD+PAD*2+row*CH+(row-1)*GY,x0=PAD,y0=HD+PAD;
   const X=d=>x0+d*(CW+GX),Y=y=>y0+y*(CH+GY);
   let lines='',cards='';
   const card=n=>{const{h}=n,x=X(n.d),y=Y(n.y),mare=h.sex==='F',top=n===root,hide=P.hidden&&(P.random||!h.gen);
@@ -31,6 +33,7 @@ function treeSVG(game,{puzzleName}){
     if(n.again)t+=`<text x="${x+126}" y="${ty+17}" font-family="Figtree" font-weight="600" font-size="12.500" fill="#1f4fbf">Family shown above</text>`;
     const pic=horseSVG(h.g,'',h.id).replace('<svg ',`<svg x="${x+7}" y="${y+12}" width="110" height="${110*146/180}" `);
     cards+=`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="14" fill="#fdfef9"/><path d="M${x+14} ${y}H${x+118}V${y+CH}H${x+14}A14 14 0 0 1 ${x} ${y+CH-14}V${y+14}A14 14 0 0 1 ${x+14} ${y}Z" fill="#b9d29a"/>${pic}${t}`+(top?`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="14" fill="none" stroke="#1f4fbf" stroke-width="4"/>`:'');
+    if(bare)cards+=`<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="14" fill="transparent" data-see="${h.id}" style="cursor:pointer"><title>${esc(h.name)}</title></rect>`;
     if(n.sire){for(const p of[n.sire,n.dam]){const a=x+CW,m=a+GX/2,b=X(p.d),y1=y+CH/2,y2=Y(p.y)+CH/2;lines+=`<path d="M${a} ${y1}H${m}V${y2}H${b}" fill="none" stroke="#6b8f5e" stroke-width="4" stroke-linejoin="round"/>`;card(p);}}
   };
   card(root);
@@ -43,6 +46,6 @@ function treeSVG(game,{puzzleName}){
     +f(W-PAD,66,50,700,'Rokkitt','#fdfef9','end',`${points.total} points`)
     +f(W-PAD,96,18,600,'Figtree','#d5e6c4','end',`${pl(winner.gen,'generation')}, par ${P.par}`)
     +f(W-PAD,121,18,600,'Figtree','#d5e6c4','end',`${pl(game.foals,'foal')} bred`);
-  return{width:W,height:H,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#e9f3d8"/>${head}${lines}${cards}</svg>`};
+  return{width:W,height:H,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#e9f3d8"/>${bare?'':head}${lines}${cards}</svg>`};
 }
 export{treeSVG};

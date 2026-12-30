@@ -1470,7 +1470,8 @@ var wrap = (words, max, lines) => {
   }
   return out;
 };
-function treeSVG(game, { puzzleName }) {
+function treeSVG(game, { puzzleName, bare = false }) {
+  const HD = bare ? 0 : HEAD;
   const { P, herd, winner, points: points2 } = game, shown = /* @__PURE__ */ new Set();
   let row = 0, depth = 0;
   const leaves = /* @__PURE__ */ new Map(), count = (id) => {
@@ -1493,7 +1494,7 @@ function treeSVG(game, { puzzleName }) {
     return n;
   };
   const root = lay(winner.id, 0);
-  const W = Math.max(PAD * 2 + (depth + 1) * CW + depth * GX, 1040), H = HEAD + PAD * 2 + row * CH + (row - 1) * GY, x0 = PAD, y0 = HEAD + PAD;
+  const W = Math.max(PAD * 2 + (depth + 1) * CW + depth * GX, bare ? 0 : 1040), H = HD + PAD * 2 + row * CH + (row - 1) * GY, x0 = PAD, y0 = HD + PAD;
   const X = (d) => x0 + d * (CW + GX), Y = (y) => y0 + y * (CH + GY);
   let lines = "", cards = "";
   const card = (n) => {
@@ -1509,6 +1510,7 @@ function treeSVG(game, { puzzleName }) {
     if (n.again) t += `<text x="${x + 126}" y="${ty + 17}" font-family="Figtree" font-weight="600" font-size="12.500" fill="#1f4fbf">Family shown above</text>`;
     const pic = horseSVG(h.g, "", h.id).replace("<svg ", `<svg x="${x + 7}" y="${y + 12}" width="110" height="${110 * 146 / 180}" `);
     cards += `<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="14" fill="#fdfef9"/><path d="M${x + 14} ${y}H${x + 118}V${y + CH}H${x + 14}A14 14 0 0 1 ${x} ${y + CH - 14}V${y + 14}A14 14 0 0 1 ${x + 14} ${y}Z" fill="#b9d29a"/>${pic}${t}` + (top ? `<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="14" fill="none" stroke="#1f4fbf" stroke-width="4"/>` : "");
+    if (bare) cards += `<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx="14" fill="transparent" data-see="${h.id}" style="cursor:pointer"><title>${esc(h.name)}</title></rect>`;
     if (n.sire) {
       for (const p of [n.sire, n.dam]) {
         const a = x + CW, m = a + GX / 2, b = X(p.d), y1 = y + CH / 2, y2 = Y(p.y) + CH / 2;
@@ -1521,7 +1523,7 @@ function treeSVG(game, { puzzleName }) {
   const mods = MODS.filter((m) => P.mods.includes(m[0])).map((m) => `${m[1]} \xD7${m[2]}`).join(", ");
   const f = (x, y, s, w, fam, fill, anchor, t) => `<text x="${x}" y="${y}" font-family="${fam}" font-weight="${w}" font-size="${s}" fill="${fill}" text-anchor="${anchor}">${esc(t)}</text>`;
   const head = `<rect width="${W}" height="${HEAD}" fill="#1f4a30"/>` + f(PAD, 60, 46, 700, "Rokkitt", "#fdfef9", "start", `${winner.name}'s family tree`) + f(PAD, 92, 20, 600, "Figtree", "#d5e6c4", "start", `${cap(coatName(winner.g))} ${winner.sex === "F" ? "mare" : "stallion"}`) + f(PAD, 120, 17, 400, "Figtree", "#d5e6c4", "start", puzzleName + (mods ? ". " + mods : "") + (points2.bonus ? ". No inbreeding" : "")) + f(W - PAD, 66, 50, 700, "Rokkitt", "#fdfef9", "end", `${points2.total} points`) + f(W - PAD, 96, 18, 600, "Figtree", "#d5e6c4", "end", `${pl(winner.gen, "generation")}, par ${P.par}`) + f(W - PAD, 121, 18, 600, "Figtree", "#d5e6c4", "end", `${pl(game.foals, "foal")} bred`);
-  return { width: W, height: H, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#e9f3d8"/>${head}${lines}${cards}</svg>` };
+  return { width: W, height: H, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#e9f3d8"/>${bare ? "" : head}${lines}${cards}</svg>` };
 }
 
 // src/server/picture.js

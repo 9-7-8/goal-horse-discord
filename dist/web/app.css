@@ -17,6 +17,7 @@ header .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:c
 header h1{font-size:24px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--line);padding:4px;border-radius:13px;margin-bottom:8px}
 #mode{grid-template-columns:repeat(2,minmax(0,1fr))}
+#view{grid-template-columns:1fr 1fr}.treepick{display:block;margin:4px 0 10px;font-weight:600}.treepick select{font:inherit;margin-left:6px;max-width:70%}.treeview{overflow-x:auto;border-radius:14px;background:#e9f3d8}.treeview svg{display:block}
 .seg button{border:0;background:none;padding:6px 4px}
 .seg button[aria-pressed=true]{background:var(--card)}
 .scene{position:relative;background:linear-gradient(#8fc7ea,#d9eef3 62%);color:#10261a;overflow:hidden}

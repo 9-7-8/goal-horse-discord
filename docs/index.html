@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Goal horse</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="app.css?v=c357a1042c">
+<link rel="stylesheet" href="app.css?v=9d95e3ba1a">
 </head><body>
 <div class="gate" id="gate" role="status"><h1>Goal horse</h1><p id="gateMsg">Opening the stable…</p><button class="go" id="gateBtn" hidden>Try again</button></div>
 <p id="saveNote" role="status" hidden>Your last moves aren't saved yet. Trying again.</p>
@@ -14,11 +14,11 @@
 <div class="wrap"><div class="stats" id="stats"></div>
 <div class="row"><button id="bAgain">Start over</button><button id="bNew">New puzzle</button><button id="bHidden" hidden></button></div>
 <details class="scores mt" id="scores" hidden><summary id="scoresT">Today's scores</summary><ol id="scoresL"></ol></details>
-<div class="seg mt" id="filter"></div>
+<div class="seg mt" id="view"></div><div class="seg" id="filter"></div>
 <main id="herd"></main>
 <p class="foot">This is the browser version: your games, notes and best scores stay in this browser, and the family tree downloads as a picture. There is also a Discord version with shared daily scores; see <a href="https://github.com/9-7-8/goal-horse-discord">the project page</a>. Genes, lost-foal conditions and color names follow <a href="https://github.com/9-7-8/open-equine-genetics">Open Equine Genetics</a> (GPL-3.0-or-later).</p></div>
 <div class="bar"><div class="wrap"><div class="slots"><div class="slot" id="sF"></div><span aria-hidden="true">×</span><div class="slot" id="sM"></div></div><div class="act"><p id="barMsg" aria-live="polite"></p><button id="bSee">See possible foals</button></div></div></div>
 <dialog id="dlg" aria-labelledby="dlgT"><div class="close"><div><h2 id="dlgT"></h2><button id="bClose">Close</button></div><p id="dlgNote" aria-live="polite"></p><div id="dlgGoal"></div></div><div class="in" id="dlgIn"></div></dialog>
 </div>
-<script src="app.js?v=362c5a4579"></script>
+<script src="app.js?v=d661550863"></script>
 </body></html>
