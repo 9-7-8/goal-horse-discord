@@ -1277,6 +1277,88 @@ function replay({ level, index, mods, foals }, people = []) {
   return { P, herd, winner: w, goal, foals: foals.length, points: points(P, w.gen, inbredFoals(herd, w.id), outbred(herd, w.id)) };
 }
 
+// src/shared/quests.js
+var pk2 = (p) => p.slice().sort((a, b) => a - b).join();
+function greens(P) {
+  const nm = coatName(P.goal);
+  return LOCI.map((L, l) => {
+    if (l >= COAT || !P.active.includes(l)) return null;
+    if (L.x) return /* @__PURE__ */ new Set([pk2(P.goal[l])]);
+    const al = [...new Set(P.pool.flatMap((h) => h.g[l]).concat(P.goal[l]))].filter((i) => i >= 0).sort((a, b) => a - b), ok = /* @__PURE__ */ new Set();
+    for (const i of al) for (const j of al) if (i <= j) {
+      const g = P.goal.slice();
+      g[l] = [i, j];
+      if (!info(l, [i, j]).lost && coatName(g) === nm) ok.add(pk2([i, j]));
+    }
+    return ok.size && ok.size < al.length * (al.length + 1) / 2 ? ok : null;
+  });
+}
+var wants = (N, l) => {
+  const ok = N && N[l];
+  if (!ok) return /* @__PURE__ */ new Set();
+  const ps = [...ok].map((k) => k.split(",").map(Number));
+  return new Set(ps[0].filter((a) => ps.every((q) => q.includes(a))));
+};
+function tally(N, g) {
+  let green = 0, yellow = 0, of = 0;
+  if (!N) return { green, yellow, of };
+  N.forEach((s, l) => {
+    if (!s) return;
+    of++;
+    if (s.has(pk2(g[l]))) green++;
+    else if (g[l].some((a) => wants(N, l).has(a))) yellow++;
+  });
+  return { green, yellow, of };
+}
+var QUESTS = [
+  ["outbred", "Win with no inbreeding", (g) => g.points.bonus > 0],
+  ["par", "Win at par", (g) => g.winner.gen <= g.P.par],
+  ["mod", "Win with a modifier on", (g) => g.P.mods.length > 0],
+  ["decoys", "Win beginner with Decoys", (g) => g.P.level === "beginner" && g.P.mods.includes("x")],
+  ["green3", "Breed a foal with 3 green genes", (g) => {
+    const N = greens(g.P);
+    return g.herd.some((h) => h.dam != null && tally(N, h.g).green >= 3);
+  }],
+  ["hidden", "Win with hidden genetics", (g) => g.P.hidden],
+  ["random", "Win with random codes", (g) => g.P.random],
+  ["harder", "Win easy or harder", (g) => g.P.level !== "beginner"]
+];
+function questsFor(day) {
+  const r = mulberry(day * 7919 + 17), a = QUESTS.map((q) => q[0]);
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a.slice(0, 3);
+}
+var questText = (id) => QUESTS.find((q) => q[0] === id)?.[1] || id;
+var questsDone = (game, day) => questsFor(day).filter((id) => {
+  try {
+    return !!QUESTS.find((q) => q[0] === id)[2](game);
+  } catch {
+    return false;
+  }
+});
+var weekOf = (d) => Math.floor((d + 3) / 7);
+function streakOf(days, today) {
+  const has = new Set(days), used = /* @__PURE__ */ new Set();
+  let n = 0, d = has.has(today) ? today : today - 1;
+  for (; ; ) {
+    if (has.has(d)) {
+      n++;
+      d--;
+      continue;
+    }
+    if ((n || d === today - 1) && !used.has(weekOf(d)) && has.has(d - 1)) {
+      used.add(weekOf(d));
+      d--;
+      continue;
+    }
+    break;
+  }
+  return { days: n, freeze: !used.has(weekOf(today)) };
+}
+
 // src/server/discord.js
 import { createPublicKey, verify } from "node:crypto";
 var API = "https://discord.com/api/v10";
@@ -2323,6 +2405,26 @@ function dayIn(tz, now = Date.now()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" }).formatToParts(now).map((x) => [x.type, +x.value]));
   return { day: Date.UTC(p.year, p.month - 1, p.day) / 864e5, left: 864e5 - (p.hour * 3600 + p.minute * 60 + p.second) * 1e3 };
 }
+function sumDays(today) {
+  return (m) => {
+    const by = /* @__PURE__ */ new Map();
+    for (const [day, b] of m) for (const l of Object.keys(LEVELS)) for (const [p, s] of Object.entries(b[l] || {})) {
+      if (s.bank !== BANK_ID) continue;
+      const r = by.get(p) || { id: p, name: s.name, points: 0, wins: 0, over: null, days: /* @__PURE__ */ new Set(), at: -1 };
+      by.set(p, r);
+      r.points += s.points;
+      r.wins++;
+      r.days.add(day);
+      if ((s.at || 0) >= r.at) {
+        r.at = s.at || 0;
+        r.name = s.name;
+      }
+      const par = bank_default[l][dailyIndex(l, day)]?.r;
+      if (par && Number.isInteger(s.gen) && (r.over == null || s.gen - par < r.over)) r.over = Math.max(0, s.gen - par);
+    }
+    return [...by.values()].map((r) => ({ id: r.id, name: r.name, points: r.points, wins: r.wins, over: r.over, streak: streakOf(r.days, today).days })).sort((a, c) => c.points - a.points || c.wins - a.wins || a.name.localeCompare(c.name));
+  };
+}
 var dayName = (d) => new Date(d * 864e5).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
 function app(cfg2, { discord: discord3, store: store3, log = console.log, now = Date.now }) {
   const key2 = keyFrom(cfg2.publicKey), signer = createHash("sha256").update("goal-horse session " + (cfg2.clientSecret || cfg2.devKey || "")).digest();
@@ -2426,7 +2528,19 @@ function app(cfg2, { discord: discord3, store: store3, log = console.log, now = 
   }
   async function standings({ id, guild }, res) {
     const { day } = dayIn(cfg2.timeZone, now()), b = guild ? await store3.board(guild, day) : {};
-    send(res, 200, { day, scores: Object.fromEntries(Object.keys(LEVELS).map((l) => [l, Object.entries(b[l] || {}).filter(([, s]) => s.bank === BANK_ID).map(([p, s]) => ({ name: s.name, points: s.points, gen: s.gen, foals: s.foals, at: s.at, you: p === id })).sort((a, c) => c.points - a.points || a.at - c.at)])) });
+    const out = { day, scores: Object.fromEntries(Object.keys(LEVELS).map((l) => [l, Object.entries(b[l] || {}).filter(([, s]) => s.bank === BANK_ID).map(([p, s]) => ({ name: s.name, points: s.points, gen: s.gen, foals: s.foals, at: s.at, you: p === id })).sort((a, c) => c.points - a.points || a.at - c.at)])) };
+    if (guild) {
+      const u = await store3.read(id), q = u.quests?.[guild];
+      out.me = { streak: streakOf(u.daily?.[guild] || [], day), quests: questsFor(day).map((k) => ({ id: k, text: questText(k), done: !!(q && q.day === day && q.done.includes(k)) })) };
+    }
+    send(res, 200, out);
+  }
+  async function allTime({ id, guild }, res) {
+    const { day } = dayIn(cfg2.timeZone, now());
+    if (!guild) return send(res, 200, { day, players: 0, rows: [], you: null });
+    const all = await store3.allTime(guild, day, sumDays(day)), row = (r, i) => ({ rank: i + 1, name: r.name, points: r.points, wins: r.wins, over: r.over, streak: r.streak, you: r.id === id });
+    const me = all.findIndex((r) => r.id === id);
+    send(res, 200, { day, players: all.length, rows: all.slice(0, 10).map(row), you: me >= 10 ? row(all[me], me) : null });
   }
   async function finish({ id, guild }, req, res) {
     if (slow(id, 12, 6e4)) return send(res, 429, { error: "slow down" });
@@ -2437,6 +2551,20 @@ function app(cfg2, { discord: discord3, store: store3, log = console.log, now = 
       const k = daily ? `day.${b.day}.${P.level}` : P.level + "." + P.index, old = u.best[k]?.bank === BANK_ID ? u.best[k] : null, better = !old || points2.total > old.points, r = { points: points2.total, better, posted: false };
       if (better) u.best[k] = { points: points2.total, gen: winner.gen, foals, mods: P.mods, at: now(), bank: BANK_ID };
       if (daily && guild) await store3.enter(guild, b.day, P.level, id, { name: u.name || "Player", points: points2.total, gen: winner.gen, foals, mods: P.mods, at: now(), bank: BANK_ID });
+      if (guild) {
+        if (daily) {
+          const a = (u.daily ??= {})[guild] ??= [];
+          if (!a.includes(b.day)) {
+            a.push(b.day);
+            a.sort((x, y) => x - y);
+            if (a.length > 400) a.splice(0, a.length - 400);
+          }
+        }
+        const was = u.quests?.[guild], q = was && was.day === today ? was : { day: today, done: [] };
+        r.quests = questsDone(game, today).filter((k2) => !q.done.includes(k2));
+        q.done.push(...r.quests);
+        (u.quests ??= {})[guild] = q;
+      }
       let channel = "dev";
       if (!cfg2.dev) {
         let i;
@@ -2478,6 +2606,10 @@ ${name}: ${pl(winner.gen, "generation")} (par ${P.par}), ${pl(foals, "foal")} br
         if (p === "/api/today") {
           const who = player(req);
           return who ? await standings(who, res) : send(res, 401, { error: "signed out" });
+        }
+        if (p === "/api/board") {
+          const who = player(req);
+          return who ? await allTime(who, res) : send(res, 401, { error: "signed out" });
         }
         const f = files.get(p === "/" ? "/index.html" : p);
         if (!f) return send(res, 404, { error: "not here" });
@@ -2591,17 +2723,46 @@ function store(dir) {
       if (l[id] && l[id].bank === score.bank && l[id].points >= score.points) return;
       l[id] = score;
       await save(boardFile(guild, day), b);
+      history.get(guild)?.set(day, b);
+      sums.delete(guild);
     });
     boardLine = run;
     run.catch(() => {
     });
     return run;
   }
+  const history = /* @__PURE__ */ new Map(), sums = /* @__PURE__ */ new Map();
+  async function days(guild) {
+    boardFile(guild, 0);
+    if (history.has(guild)) return history.get(guild);
+    const m = /* @__PURE__ */ new Map();
+    let names3 = [];
+    try {
+      names3 = await fs3.readdir(path3.join(dir, "days", guild));
+    } catch (e) {
+      if (e.code !== "ENOENT") throw e;
+    }
+    for (const f of names3) {
+      const d = /^(\d{1,7})\.json$/.exec(f);
+      if (d) m.set(+d[1], await board(guild, +d[1]));
+    }
+    if (!history.has(guild)) history.set(guild, m);
+    return history.get(guild);
+  }
+  async function allTime(guild, key2, sum) {
+    const c = sums.get(guild);
+    if (c && c.key === key2) return c.v;
+    const v = sum(await days(guild));
+    sums.set(guild, { key: key2, v });
+    return v;
+  }
   return {
     read,
     change,
     board,
     enter,
+    days,
+    allTime,
     states: async (id) => Object.fromEntries(Object.entries((await read(id)).state).map(([k, x]) => [k, x.v])),
     putStates: (id, obj) => change(id, (u) => {
       const now = Date.now();

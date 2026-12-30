@@ -117,8 +117,8 @@ dialog.takeover::backdrop{background:radial-gradient(circle at 50% 70%,#1f4fbfb3
 dialog.takeover .win{position:relative;overflow:hidden;isolation:isolate;animation:fx-in .35s ease-out}
 dialog.takeover.calm .win{animation:fx-fade .2s ease-out}
 .win .rays{position:absolute;left:50%;top:40%;width:260%;aspect-ratio:1;translate:-50% -50%;z-index:-1;pointer-events:none;will-change:transform;
-  background:repeating-conic-gradient(#fff3 0 9deg,transparent 9deg 18deg);animation:fx-spin 18s linear infinite;mask:radial-gradient(circle,#000 20%,transparent 60%)}
-@keyframes fx-spin{to{transform:rotate(360deg)}}
+  background:repeating-conic-gradient(#fff3 0 9deg,transparent 9deg 18deg);animation:fx-spin 18s linear 1 forwards,fx-rayfade 1.5s ease 4.5s 1 forwards;mask:radial-gradient(circle,#000 20%,transparent 60%)}
+@keyframes fx-rayfade{to{opacity:0}}@keyframes fx-spin{to{transform:rotate(360deg)}}
 .fx-slam{animation:fx-slam .55s cubic-bezier(.2,1.6,.4,1) both;animation-delay:.1s}
 @keyframes fx-slam{from{transform:scale(2.6);opacity:0}to{transform:none;opacity:1}}
 @keyframes fx-in{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}

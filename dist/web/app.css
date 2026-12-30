@@ -97,3 +97,38 @@ a{color:var(--go)}
 
 .scores{background:var(--card);border-radius:12px;padding:0 14px}.scores summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}.scores summary::-webkit-details-marker{display:none}.scores summary::after{content:'Show';color:var(--go)}.scores[open] summary::after{content:'Hide'}
 .scores ol{margin:0;padding:0 0 12px;list-style:none}.scores li{margin:0;padding:7px 0;border-top:1px solid var(--line)}.scores li div{display:flex;justify-content:space-between;gap:10px;font-weight:700}.scores li b{overflow-wrap:anywhere}.scores li small{display:block;font-size:13px;color:var(--soft)}
+
+/* ---- Effects (fx.js). data-fx on the root: on, reduced or off. Nothing here plays with effects off. */
+.fxrow{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;margin-bottom:4px}.fxrow span{font-weight:600;font-size:15px}.fxrow .seg{margin:0}
+:root[data-fx=on] button{transition:transform .08s}:root[data-fx=on] button:active:not(:disabled){transform:scale(.96)}
+canvas.fx{position:fixed;left:0;right:0;top:var(--sait);bottom:var(--saib);width:100%;height:calc(100% - var(--sait) - var(--saib));pointer-events:none;z-index:60}
+.floater{position:fixed;z-index:61;font:700 30px/1 Rokkitt,Georgia,serif;color:#ffd75e;text-shadow:0 2px 0 #0c1b3d,0 0 10px #0c1b3d;pointer-events:none;transform:translate(-50%,-50%);animation:fx-float 1.3s ease-out forwards}
+@keyframes fx-float{0%{opacity:0;transform:translate(-50%,-20%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.2)}100%{opacity:0;transform:translate(-50%,-220%) scale(1)}}
+.fx-pop{animation:fx-pop .32s cubic-bezier(.2,1.6,.4,1)}
+@keyframes fx-pop{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
+.fx-wobble{animation:fx-wobble .42s ease-in-out}
+@keyframes fx-wobble{20%{transform:translateX(-5px) rotate(-1deg)}45%{transform:translateX(4px) rotate(.8deg)}70%{transform:translateX(-2px)}100%{transform:none}}
+.card.fx-glint{position:relative}.card.fx-glint::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(105deg,transparent 35%,rgb(255 255 255/calc(var(--k,.5)*.6)) 50%,transparent 65%);background-size:250% 100%;animation:fx-glint 1s ease-out forwards;animation-delay:inherit}
+@keyframes fx-glint{from{background-position:120% 0}to{background-position:-30% 0}}
+/* the win takeover: the window keeps its place (a sheet that stays clear of Discord's top bar), the backdrop glows,
+   rays turn behind the title, the title slams in and the points count up */
+dialog.takeover::backdrop{background:radial-gradient(circle at 50% 70%,#1f4fbfb3,#000d 75%)}
+dialog.takeover .win{position:relative;overflow:hidden;isolation:isolate;animation:fx-in .35s ease-out}
+dialog.takeover.calm .win{animation:fx-fade .2s ease-out}
+.win .rays{position:absolute;left:50%;top:40%;width:260%;aspect-ratio:1;translate:-50% -50%;z-index:-1;pointer-events:none;will-change:transform;
+  background:repeating-conic-gradient(#fff3 0 9deg,transparent 9deg 18deg);animation:fx-spin 18s linear 1 forwards,fx-rayfade 1.5s ease 4.5s 1 forwards;mask:radial-gradient(circle,#000 20%,transparent 60%)}
+@keyframes fx-rayfade{to{opacity:0}}@keyframes fx-spin{to{transform:rotate(360deg)}}
+.fx-slam{animation:fx-slam .55s cubic-bezier(.2,1.6,.4,1) both;animation-delay:.1s}
+@keyframes fx-slam{from{transform:scale(2.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes fx-in{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
+@keyframes fx-fade{from{opacity:0}to{opacity:1}}
+.win .score{position:relative}.win.counting .big{color:transparent}
+.win .tally{position:absolute;inset:0;margin:10px 0 0;font:700 46px/1 Rokkitt,Georgia,serif}.win .tally::after{content:' points'}
+#questNote{margin:6px 0 0;font-weight:600}#questNote:empty{display:none}
+/* the streak and today's side quests, small, under the summary line */
+.extra{margin-top:4px}.extra p{margin:0;font-size:13px;color:var(--soft)}
+.qs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.qs .q{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--soft)}
+.qs .q.done{background:var(--card);color:var(--ok);border-color:var(--ok);font-weight:600}
+#board li.you{font-weight:700}#board li.gapline{text-align:center;color:var(--soft);padding:0}
+@media(prefers-reduced-motion:reduce){.fx-pop,.fx-wobble,.fx-slam,.floater,.card.fx-glint::after,dialog.takeover .win{animation:none!important}.win .rays{display:none}}

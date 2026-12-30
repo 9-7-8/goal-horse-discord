@@ -2,24 +2,26 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Steedle</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="app.css?v=643994f33f">
+<link rel="stylesheet" href="app.css?v=178cae7060">
 </head><body>
 <div class="gate" id="gate" role="status"><h1>Steedle</h1><p id="gateMsg">Opening the stable…</p><button class="go" id="gateBtn" hidden>Try again</button></div>
 <p id="saveNote" role="status" hidden>Your last moves aren't saved yet. Trying again.</p>
 <div id="game" hidden>
 <header><div class="wrap"><h1>Steedle</h1><button id="bRules">Rules</button></div></header>
-<div class="wrap" id="setup"><h2>Set up your game</h2><p class="hint">Choose these before you see the horses.</p><div class="seg" id="mode"></div><div class="seg" id="level"></div><div class="mods" id="mods" role="group" aria-label="Score modifiers"></div><button class="go wide" id="bResume" hidden></button><button class="go wide" id="bStart">Start</button></div>
+<div class="wrap" id="setup"><h2>Set up your game</h2><p class="hint">Choose these before you see the horses.</p><div class="seg" id="mode"></div><div class="seg" id="level"></div><div class="mods" id="mods" role="group" aria-label="Score modifiers"></div><div class="fxrow"><span id="effectsL">Effects</span><div class="seg" id="effects" role="group" aria-labelledby="effectsL"></div></div><button class="go wide" id="bResume" hidden></button><button class="go wide" id="bStart">Start</button></div>
 <div class="wrap sum" id="sumRow"><p id="sum"></p><button id="bSettings">Settings</button></div>
+<div class="wrap extra" id="extra" hidden><p id="streak"></p><div class="qs" id="quests" aria-label="Today's side quests (not part of the score)"></div></div>
 <section class="scene" aria-label="Steedle"><svg class="hills" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60C70 20 150 30 220 56S350 40 400 22V160H0Z" fill="#8fb98a"/><path d="M0 92C90 60 190 96 280 78S380 74 400 70V160H0Z" fill="#6ba161"/><path d="M0 122C120 96 260 124 400 104V160H0Z" fill="#4c8549"/></svg>
 <div class="wrap"><div class="horse" id="goalPic"></div><div class="plate"><p id="goalKind"></p><h2 id="goalName"></h2><div class="code" id="goalCode"></div><p id="goalPar"></p><p id="goalPts"></p></div></div></section>
 <div class="wrap"><div class="stats" id="stats"></div>
 <div class="row"><button id="bAgain">Start over</button><button id="bNew">New puzzle</button><button id="bHidden" hidden></button></div>
 <details class="scores mt" id="scores" hidden><summary id="scoresT">Today's scores</summary><ol id="scoresL"></ol></details>
+<details class="scores mt" id="board" hidden><summary id="boardT">Server board</summary><ol id="boardL"></ol></details>
 <div class="seg mt" id="view"></div><div class="seg" id="filter"></div>
 <main id="herd"></main>
 <p class="foot">This is the browser version: your games, notes and best scores stay in this browser, and the family tree downloads as a picture. There is also a Discord version with shared daily scores; see <a href="https://github.com/9-7-8/goal-horse-discord">the project page</a>. Genes, lost-foal conditions and color names follow <a href="https://github.com/9-7-8/open-equine-genetics">Open Equine Genetics</a> (GPL-3.0-or-later).</p></div>
 <div class="bar"><div class="wrap"><div class="slots"><div class="slot" id="sF"></div><span aria-hidden="true">×</span><div class="slot" id="sM"></div></div><div class="act"><p id="barMsg" aria-live="polite"></p><button id="bSee">See possible foals</button></div></div></div>
 <dialog id="dlg" aria-labelledby="dlgT"><div class="close"><div><h2 id="dlgT"></h2><button id="bClose">Close</button></div><p id="dlgNote" aria-live="polite"></p><div id="dlgGoal"></div></div><div class="in" id="dlgIn"></div></dialog>
 </div>
-<script src="app.js?v=71429d4e5e"></script>
+<script src="app.js?v=626338588c"></script>
 </body></html>
