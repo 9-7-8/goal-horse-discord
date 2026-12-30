@@ -886,7 +886,12 @@ function foalName(dam, sire, used) {
   const D = dam.split(" "), S = sire.split(" "), dF = D[0], dL = D[D.length - 1], sF = S[0], sL = S[S.length - 1], c = [];
   const blend = (h, t) => syl(h)[0] + (syl(t)[1] || t.toLowerCase());
   if (D.length > 1 && S.length > 1) c.push(dF + " " + sL, sF + " " + dL, dL + " " + sF, sL + " " + dF);
-  c.push(blend(dF, sL), blend(sF, dL), blend(dL, sF), blend(sL, dF), syl(dF)[0] + sL.toLowerCase(), syl(sF)[0] + dL.toLowerCase());
+  const C3 = /[^aeiouy\s'-]{3}/i, fix = (n) => {
+    while (C3.test(n)) n = n.replace(C3, (m) => m[0] + m[2]);
+    return n;
+  };
+  const b = [blend(dF, sL), blend(sF, dL), blend(dL, sF), blend(sL, dF), syl(dF)[0] + sL.toLowerCase(), syl(sF)[0] + dL.toLowerCase()];
+  c.push(...b.filter((n) => !C3.test(n)), ...b.filter((n) => C3.test(n)).map(fix));
   for (const n of c) if (!used.has(n) && n !== dam && n !== sire) return n;
   for (let k = 2; ; k++) {
     const n = c[0] + " " + (ROMAN[k] || k);
