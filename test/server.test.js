@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {app,dayIn} from '../src/server/app.js';import {discord} from '../src/server/discord.js';import {store} from '../src/server/store.js';
-import {BANK_ID,NEEDS,puzzle,times,replay,dailyIndex,BANK,MODS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName,NL,LOCI} from '../src/shared/engine.js';import {solve} from './solver.js';import {horseSVG} from '../src/shared/horse.js';
+import {BANK_ID,NEEDS,puzzle,times,replay,dailyIndex,BANK,MODS,LEVELS} from '../src/shared/puzzle.js';import {mulberry,possible,coatName,isPlain,vetIssues,NL,LOCI} from '../src/shared/engine.js';import {solve,plan} from './solver.js';import {horseSVG} from '../src/shared/horse.js';
 const {publicKey,privateKey}=generateKeyPairSync('ed25519'),pub=publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('hex');
 const root=path.resolve(import.meta.dirname,'..');
 async function up(){
@@ -97,7 +97,7 @@ test('finishing: the bot posts every win to the channel Discord names; scores fr
 test('friends play the same daily in their own time and see each other\'s scores',async()=>{
   const x=await up();try{
     const me=await login(x),{day}=dayIn('America/Los_Angeles'),index=dailyIndex('easy',day),body=m=>({instanceId:'live',level:'easy',index,mods:m,day,foals:solve(puzzle('easy',index,m),mulberry(2))});
-    assert.deepEqual((await x.api('/api/today',{headers:me})).j.scores,{easy:[],medium:[]});
+    assert.deepEqual((await x.api('/api/today',{headers:me})).j.scores,Object.fromEntries(Object.keys(LEVELS).map(l=>[l,[]])));
     await x.api('/api/finish',{method:'POST',headers:me,body:body('')});await x.api('/api/finish',{method:'POST',headers:me,body:body('h')});
     await x.st.enter('800',day,'easy','222',{name:'Sam',points:150,gen:3,foals:4,mods:'',at:1,bank:BANK_ID});await x.st.enter('800',day,'easy','222',{name:'Sam',points:100,gen:4,foals:4,mods:'',at:2,bank:BANK_ID});
     const t=(await x.api('/api/today',{headers:me})).j;const best=Math.max(...['','h'].map(m=>replay(body(m)).points.total));assert.deepEqual(t.scores.easy.map(s=>[s.name,s.points,s.you]),[['Ix',best,true],['Sam',150,false]]);assert.ok(!JSON.stringify(t).includes('222'));
@@ -111,9 +111,10 @@ test('tobiano and frame patches are drawn per horse: the same horse always looks
   for(const k of['frame','tobiano']){const gs=found[k].slice(0,8);assert.ok(gs.length>=4,k);
     assert.equal(svg(gs[0],3),svg(gs[0],3));assert.notEqual(svg(gs[0],3),svg(gs[0],4));
     assert.equal(new Set(gs.map((g,i)=>svg(g,i))).size,gs.length);}});
-test('more disease counts only with random codes, adult greys only with hidden genetics',()=>{
-  assert.equal(times('d'),1);assert.equal(times('rd'),6);assert.equal(times('a'),1);assert.equal(times('ha'),3);
-  assert.throws(()=>replay({level:'easy',index:0,mods:'d',foals:[]}),/unknown modifiers/);
+test('more disease and adult greys count only with hidden genetics; more disease is worth ×3, decoys ×1.5',()=>{
+  assert.equal(times('d'),1);assert.equal(times('rd'),3);assert.equal(times('hd'),6);assert.equal(times('rhd'),18);assert.equal(times('a'),1);assert.equal(times('ha'),3);
+  assert.equal(NEEDS.d,'h');assert.equal(times('x'),1.5);assert.equal(times('rhdax'),40.5);
+  for(const m of['d','rd'])assert.throws(()=>replay({level:'easy',index:0,mods:m,foals:[]}),/unknown modifiers/,m);
   assert.equal(times('w'),1);assert.equal(times('hw'),1.4);});
 test('no dominant white: no starting horse or goal in any puzzle carries it, and each stays winnable at par',()=>{
   const KW=LOCI.findIndex(L=>L.al.some(a=>/^W\d/.test(a))),isW=a=>a>=0&&/^W\d/.test(LOCI[KW].al[a]);let swapped=0;
@@ -121,10 +122,47 @@ test('no dominant white: no starting horse or goal in any puzzle carries it, and
     assert.ok(!puzzle(l,i,'rhdw').pool.some(h=>h.g[KW].some(isW)));if(P.goal.join()!==puzzle(l,i,'h').goal.join())swapped++;
     const g=replay({level:l,index:i,mods:'hw',foals:solve(P)});assert.equal(g.winner.gen,P.par);}
   assert.ok(swapped>0&&swapped<40,'only the puzzles with dominant white give way: '+swapped);
-  assert.notDeepEqual(puzzle('easy',0,'rd').pool.map(h=>h.g),puzzle('easy',0,'r').pool.map(h=>h.g),'the disease herd is used');});
+  assert.notDeepEqual(puzzle('easy',0,'hd').pool.map(h=>h.g),puzzle('easy',0,'h').pool.map(h=>h.g),'the disease herd is used');});
 test('every puzzle in every mix can be won at par, and the server agrees',()=>{
   let n=0;for(const l in BANK)for(let i=0;i<BANK[l].length;i++)for(const m of['']){const P=puzzle(l,i,m),g=replay({level:l,index:i,mods:m,foals:solve(P)});assert.equal(g.winner.gen,P.par);assert.ok(g.points.eg===0);n++;}
   assert.equal(n,Object.values(BANK).reduce((a,b)=>a+b.length,0));});
+// A level is the number of genes on the goal: coat loci other than extension and agouti (any pair there) whose pair
+// isn't plain, each of them showing in the goal's name. Par is each puzzle's own, with 2^par starting horses.
+test('every goal has exactly its level\'s genes besides extension and agouti, each one showing, and every herd fits its own par',()=>{
+  assert.deepEqual(Object.keys(BANK),Object.keys(LEVELS));
+  assert.deepEqual(Object.fromEntries(Object.entries(LEVELS).map(([k,v])=>[k,v[1]])),{beginner:0,easy:2,medium:4});
+  const COATN=LOCI.filter(L=>L.coat).length,pars={};
+  for(const l in BANK){assert.equal(BANK[l].length,90,l);for(let i=0;i<BANK[l].length;i++){
+    const P=puzzle(l,i,''),g=P.goal,G=g.slice(0,COATN).map((_,k)=>k).filter(k=>!LOCI[k].always&&!isPlain(k,g[k]));
+    assert.equal(G.length,LEVELS[l][1],l+' '+i+': '+G.map(k=>LOCI[k].id).join());
+    for(const k of G){const h=g.slice();h[k]=g[k][1]<0?[LOCI[k].p,-1]:[LOCI[k].p,LOCI[k].p];assert.notEqual(coatName(h),coatName(g),l+' '+i+': '+LOCI[k].id+' shows');}
+    assert.ok(Number.isInteger(P.par)&&P.par>=1&&P.par<=4,l+' '+i+' par '+P.par);
+    for(const m of['','hd']){const Q=puzzle(l,i,m);assert.equal(Q.pool.length,1<<P.par);assert.equal(Q.pool.filter(h=>h.sex==='F').length,1<<P.par-1);}
+    pars[l+P.par]=1;}}
+  assert.ok(Object.keys(pars).some(k=>k.startsWith('beginner')),'beginner puzzles');
+});
+// Every puzzle at its own par, the disease herd too (healthy goal). The computer player picks exact codes even with random
+// codes on (the server can't tell), since asking again for each code can run past the foal limit. (That an outbred plan
+// exists at par is checked by tools/make-puzzles.js --check: the player here takes any plan with the fewest generations.)
+test('every puzzle can be won at its own par, the disease herd too',()=>{
+  for(const l in BANK)for(let i=0;i<BANK[l].length;i++)for(const m of['','hd']){const P=puzzle(l,i,m),g=replay({level:l,index:i,mods:m,foals:solve({...P,random:false})});
+    assert.equal(P.par,BANK[l][i].r);assert.equal(g.winner.gen,P.par,l+' '+i+' '+m);assert.equal(g.points.eg,0);}
+});
+// Decoys: a quarter more starting horses (rounded up), none needed: par and the par foals stay the same, there is no
+// shorter route with them in, and the puzzle is still won at par. With the disease herd too.
+test('decoys: a quarter more starting horses, the same par and par foals, no shorter route, still won at par',()=>{
+  let n=0;
+  for(const l in BANK)for(let i=0;i<BANK[l].length;i++)for(const m of['x','hdx']){
+    const P=puzzle(l,i,m),Q=puzzle(l,i,m.replace('x','')),k=Math.ceil(Q.pool.length/4),goal=coatName(P.goal),tag=l+' '+i+' '+m;
+    assert.equal(P.pool.length,Q.pool.length+k,tag);assert.equal(P.par,Q.par);assert.equal(P.parFoals,Q.parFoals,tag);
+    // the herd itself is all there
+    const same=h=>JSON.stringify([h.sex,h.g]),left=P.pool.map(same);for(const h of Q.pool){const at=left.indexOf(same(h));assert.ok(at>=0,tag);left.splice(at,1);}
+    assert.ok(P.pool.every((h,j)=>j===0||h.sex>=P.pool[j-1].sex),tag+': mares first');
+    assert.ok(!P.pool.some(h=>coatName(h.g)===goal&&(!P.healthy||!vetIssues(h.g).length)),tag+': no starting horse is the goal');
+    if(P.par>1)assert.throws(()=>plan({...P,par:P.par-1}),/no plan/,tag+': no shorter route');
+    const f=solve(P),g=replay({level:l,index:i,mods:m,foals:f});assert.equal(g.winner.gen,P.par,tag);assert.equal(f.length,P.parFoals,tag);n++;}
+  assert.equal(n,2*Object.values(BANK).reduce((t,a)=>t+a.length,0));
+});
 test('the day turns at midnight in the game\'s time zone',()=>{
   const at=s=>dayIn('America/Los_Angeles',Date.parse(s));
   assert.equal(at('2026-12-30T07:59:59Z').day+1,at('2026-12-30T08:00:00Z').day);assert.equal(at('2026-12-30T07:59:59Z').left,1000);});

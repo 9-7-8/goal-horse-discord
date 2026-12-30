@@ -11,7 +11,7 @@ import {BANK_ID,BANK,LEVELS,MODS,NEEDS,dailyIndex,puzzle,points,outbred,inbredFo
 import {store,today,connect,finish,scoresToday,openLink,words,people} from './link.js';
 
 const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const ui={mode:'daily',level:'easy',mods:{},endless:{}};
+const ui={mode:'daily',level:'beginner',mods:{},endless:{}};
 let G=null, pick={F:null,M:null}, filter='all', showHidden=false;
 const saveUi=()=>store.set('ui',ui);
 
@@ -78,11 +78,16 @@ function card(h,small){const on=pick[h.sex]===h.id,mare=h.sex==='F';
   return `<article class="card${on&&!small?' on':''}"><button class="see" data-see="${h.id}" aria-label="Open ${esc(h.name)}, ${seen(h)} ${mare?'mare':'stallion'}">${draw(h,seen(h))}<div class="t"><b>${esc(h.name)}</b> <i>${mare?'mare':'stallion'}</i><div class="c">${cap(seen(h))}</div>${h.dam!=null?`<div class="m">Foal of ${esc(H(h.dam).name)} × ${esc(H(h.sire).name)}</div>`:''}<div class="m">${h.kids.length?pl(h.kids.length,'foal')+' with '+matesText(h):'No foals yet'}</div><div class="k pw" data-pw="${h.id}">${pairNote(h)}</div>${hidden(h)?'':codeOf(h.g)}${h.vet&&h.vet!=='clear'?`<div class="k">Right color, not healthy</div>`:''}${h.note?`<div class="m">Note: ${esc(h.note.slice(0,40))}${h.note.length>40?'…':''}</div>`:''}</div></button>${G.won?'':`<button class="pick" data-pick="${h.id}" aria-pressed="${on}">${on?'Picked':'Pick'}</button>`}</article>`;}
 // Settings come first: the horses stay out of sight until you press Start, so hidden genetics means something.
 let setting=true;
+// Resume: back to the last game you started, if it isn't finished, whatever the set-up screen shows now.
+const settings=()=>({mode:ui.mode,level:ui.level,mods:{...ui.mods}});
+function lastOpen(){const l=ui.last;if(!l||!LEVELS[l.level])return null;const was=settings();Object.assign(ui,l);const g=store.get(gameKey()),label=$('sum')&&[l.mode==='daily'?'Daily':'Endless',LEVELS[l.level][0]].join(' · ');Object.assign(ui,was);
+  return g&&g.bred&&!g.won?label:null;}
 function render(){
   $('game').classList.toggle('setting',setting);
+  {const r=setting&&lastOpen();$('bResume').hidden=!r;if(r)$('bResume').textContent='Resume: '+r;$('bStart').classList.toggle('alt',!!r);}
   $('sum').textContent=[ui.mode==='daily'?'Daily':'Endless',LEVELS[ui.level][0],...MODS.filter(m=>live(m[0])).map(m=>m[1])].join(' · ')+(times()>1?` (×${times()})`:'');
   seg('mode',[['daily','Daily'],['endless','Endless']],ui.mode,v=>{ui.mode=v;saveUi();load();});
-  seg('level',Object.entries(LEVELS).map(([k,[n,g]])=>[k,n+'<small>'+g+' generations</small>']),ui.level,v=>{ui.level=v;saveUi();load();});
+  seg('level',Object.entries(LEVELS).map(([k,[n,g]])=>[k,n+'<small>+'+pl(g,'gene')+'</small>']),ui.level,v=>{ui.level=v;saveUi();load();});
   seg('view',[['cards','Herd'],['tree','Family tree']],ui.view||'cards',v=>{ui.view=v;saveUi();render();});
   seg('filter',[['all','All'],['F','Mares'],['M','Stallions']],filter,v=>{filter=v;render();});$('filter').hidden=ui.view==='tree';
   $('mods').innerHTML=MODS.map(([k,n,x])=>{const off=NEEDS[k]&&!on(NEEDS[k]);return `<button data-mod="${k}" aria-pressed="${on(k)&&!off}"${off?` disabled title="Turn on ${MODS.find(m=>m[0]===NEEDS[k])[1].toLowerCase()} first"`:''}><b>×${x}</b>${n}</button>`;}).join('');
@@ -129,7 +134,13 @@ let listTop=0, made=null; // the coat being given an exact code: {name, g, sets}
 const exact=sets=>P.active.every(l=>sets[l].length===1);
 function pickCode(name){
   const f=H(pick.F),m=H(pick.M),o=possible(f.g,m.g),c=o.coats.find(c=>c.name===name),sets=foalSets(o,c);
-  made={name,sets,g:plainFoal(o,name,c.F.p?'F':'M',false)};drawCode();}
+  made={name,sets,g:plainFoal(o,name,c.F.p?'F':'M',false)};
+  // Start each gene on its best choice: green (matches the goal) first, else the most yellow (alleles the goal needs).
+  // A gene keeps its first choice if the best one would make a foal this pair can't have, or a different coat.
+  const N=needs();if(N)for(const l of P.active){if(made.sets[l].length<2||!N[l])continue;const w=wants(N,l);
+    const score=q=>N[l].has(pk(q))?100:q.filter(a=>w.has(a)).length,best=made.sets[l].slice().sort((x,y)=>score(y)-score(x))[0];
+    if(score(best)>score(made.g[l])){const was=made.g[l];made.g[l]=best;if(!fits('F')&&!fits('M'))made.g[l]=was;}}
+  drawCode();}
 // A code can be added as a mare or a stallion only if that foal can come from the pair, lives and has the coat picked.
 // The chosen code as a mare's or a stallion's: on the X-linked locus a colt has one copy, a filly two, so keep the copy picked.
 const forSex=(g,sex)=>{const a=H(pick.F).g,b=H(pick.M).g,eq=(p,q)=>p[0]===q[0]&&p[1]===q[1];return g.map((p,l)=>{if(!LOCI[l].x)return p;const o=foalPairs(l,a[l],b[l],sex).map(x=>x[0]);
@@ -206,11 +217,11 @@ function rules(){open('Rules',`<ul>
 <li><b>Pairing:</b> pick a mare and a stallion to see every foal they could have, then pick the ones you want. There is no limit, and looking is free.</li>
 <li><b>Exact code:</b> ${P.random?'random codes is on, so you choose a foal\'s coat and sex, and its exact code falls by chance.':'choose a foal\'s coat, then its exact genetic code and sex. Nothing is left to chance.'}</li>
 <li><b>Generations:</b> a foal is one generation past its later-generation parent, and the starting herd is 0. Foals can breed at once, and you can go back to older horses.</li>
-<li><b>Levels:</b> easy and medium are the fewest generations the goal takes: 2 or 3.</li>
+<li><b>Levels:</b> the number of genes on the goal besides extension and agouti: none on beginner, 2 on easy, 4 on medium. Each puzzle's par is what its genes take.</li>
 <li><b>Points:</b> 100 for each generation of par. You lose 50 for each generation over par and 25 for each inbred foal you use (one whose parents share an ancestor, or where one parent descends from the other) that you bred from, or that is the goal. Inbred foals you never breed from cost nothing, and how many foals you breed doesn't matter.</li>
-<li><b>No inbreeding, +50 for each generation of par:</b> when no horse comes up twice in the goal's family tree. Every puzzle has enough starting horses for it: 4 on easy, 8 on medium.</li>
+<li><b>No inbreeding, +50 for each generation of par:</b> when no horse comes up twice in the goal's family tree. Every puzzle has enough starting horses for it: 2 for a par of 1, 4 for 2, 8 for 3, 16 for 4.</li>
 ${MODS.map(([k,n,x,t])=>`<li><b>${n}, ×${x}:</b> ${t}</li>`).join('\n')}
-<li><b>Several modifiers:</b> they multiply together, up to ×18.</li>
+<li><b>Several modifiers:</b> they multiply together, up to ×40.5.</li>
 <li><b>Grey:</b> grey is dominant. Greys are born their base colour and whiten with age, so they're drawn part-way grey with the colour underneath still showing, unless Adult greys is on.</li>
 <li><b>Reading a code:</b> in the goal's code, “any” means the second copy doesn't matter. A gene with no special copies is left out, and the full list is on the horse's page. Hidden lethal genes are in red.</li>
 <li><b>Lost foals:</b> some pairs of copies can't live: two frame copies, two of most KIT white and splash variants, and two of a hidden lethal health gene. Carriers look healthy, and relatives often carry the same one. The list names what a pair could lose, and those foals can't be picked.</li>
@@ -238,7 +249,8 @@ $('bSee').onclick=()=>G.won?won():choose();$('bRules').onclick=rules;$('bClose')
 $('dlg').addEventListener('close',()=>render());
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close();});
 let armed=0;$('bAgain').onclick=e=>{if(G.bred&&!G.won&&Date.now()-armed>4000){armed=Date.now();e.target.textContent='Tap again to start over';setTimeout(()=>{$('bAgain').textContent='Start over'},4000);return;}armed=0;$('bAgain').textContent='Start over';again();};
-$('bNew').onclick=another;$('bStart').onclick=()=>{setting=false;render();scrollTo(0,0);};$('bSettings').onclick=()=>{setting=true;render();scrollTo(0,0);};$('bHidden').onclick=()=>{showHidden=!showHidden;render();};
+$('bNew').onclick=another;$('bStart').onclick=()=>{ui.last=settings();saveUi();setting=false;render();scrollTo(0,0);};
+$('bResume').onclick=()=>{Object.assign(ui,ui.last);saveUi();load();setting=false;render();scrollTo(0,0);};$('bSettings').onclick=()=>{setting=true;render();scrollTo(0,0);};$('bHidden').onclick=()=>{showHidden=!showHidden;render();};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ui.mode==='daily'&&onDay!==today()&&!$('dlg').open)load();else if(!document.hidden&&G)getScores();});
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="http"]');if(a){e.preventDefault();openLink(a.href);}});
 
@@ -280,7 +292,7 @@ async function start(){
   $('gate').hidden=false;$('game').hidden=true;$('gateBtn').hidden=true;$('gateMsg').textContent='Opening the stable…';
   try{await connect(note=>{$('saveNote').hidden=!note;});}
   catch(e){$('gateMsg').textContent=e.say||'The game couldn\'t start. Try again in a moment.';$('gateBtn').hidden=!!e.final;if(!e.say)console.error(e);return;}
-  Object.assign(ui,store.get('ui')||{});if(!Object.hasOwn(LEVELS,ui.level))ui.level='medium'; /* a level that's gone (hard) */$('gate').hidden=true;$('game').hidden=false;load();if(G.bred&&!G.won){setting=false;render();} /* a game under way opens straight to it */
+  Object.assign(ui,store.get('ui')||{});if(!Object.hasOwn(LEVELS,ui.level))ui.level='beginner'; /* a level that's gone */$('gate').hidden=true;$('game').hidden=false;load();if(G.bred&&!G.won){setting=false;render();} /* a game under way opens straight to it */
 }
 $('gateBtn').onclick=start;
 start();

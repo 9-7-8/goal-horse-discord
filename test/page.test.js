@@ -2,7 +2,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {JSDOM,VirtualConsole} from 'jsdom';
 import {app,dayIn} from '../src/server/app.js';import {store} from '../src/server/store.js';
-import {puzzle,dailyIndex,BANK} from '../src/shared/puzzle.js';import {LOCI,NL,coatName,geno,isPlain,vetIssues,mulberry} from '../src/shared/engine.js';import {plan,foalFor} from './solver.js';
+import {puzzle,dailyIndex,BANK,LEVELS} from '../src/shared/puzzle.js';import {LOCI,NL,COAT,coatName,geno,isPlain,info,vetIssues,mulberry} from '../src/shared/engine.js';import {plan,foalFor} from './solver.js';
 const root=path.resolve(import.meta.dirname,'..'),html=fs.readFileSync(root+'/dist/web/index.html','utf8'),code=fs.readFileSync(root+'/dist/web/app.js','utf8');
 const until=async(f,what)=>{for(let i=0;i<400;i++){const v=f();if(v)return v;await new Promise(r=>setTimeout(r,10));}throw Error('waited for '+what+' '+globalThis.dbg?.());};
 async function up(o={}){
@@ -62,11 +62,12 @@ test('settings come first, and a modifier that needs another stays locked until 
   const x=await up();try{
     const p=page(x,{seed:5}),{D}=p;await p.ready();const G=D.getElementById('game'),btn=k=>D.querySelector(`[data-mod=${k}]`);
     assert.ok(G.classList.contains('setting'));
-    assert.ok(btn('d').disabled,'more disease locked without random codes');assert.ok(btn('a').disabled,'adult greys locked without hidden genetics');assert.ok(btn('w').disabled,'no dominant white locked without hidden genetics');
-    press(D,'[data-mod=r]');press(D,'[data-mod=d]');press(D,'[data-mod=h]');press(D,'[data-mod=a]');
+    assert.ok(btn('d').disabled,'more disease locked without hidden genetics');assert.ok(btn('a').disabled,'adult greys locked without hidden genetics');assert.ok(btn('w').disabled,'no dominant white locked without hidden genetics');
+    assert.ok(!btn('x').disabled,'decoys need nothing else');assert.equal(btn('x').textContent,'×1.5Decoys');
+    press(D,'[data-mod=r]');assert.ok(btn('d').disabled,'random codes alone doesn\'t open more disease');press(D,'[data-mod=h]');press(D,'[data-mod=d]');press(D,'[data-mod=a]');
     press(D,'#bStart');assert.ok(!G.classList.contains('setting'));
-    assert.match(D.getElementById('sum').textContent,/Random codes · Hidden genetics · More disease · Adult greys \(×18\)/);
-    press(D,'#bSettings');assert.ok(G.classList.contains('setting'));press(D,'[data-mod=r]');assert.ok(btn('d').disabled,'locked again once random codes is off');
+    assert.match(D.getElementById('sum').textContent,/Random codes · Hidden genetics · More disease · Adult greys \(×27\)/);
+    press(D,'#bSettings');assert.ok(G.classList.contains('setting'));press(D,'[data-mod=h]');assert.ok(btn('d').disabled,'locked again once hidden genetics is off');assert.ok(!btn('r').disabled);
     press(D,'#bStart');assert.doesNotMatch(D.getElementById('sum').textContent,/More disease/);
   }finally{x.down();}});
 
@@ -84,7 +85,50 @@ test('the foal list puts the goal first, then most green genes, then most green 
     assert.ok(checked>20,'checked '+checked+' foals');
   }finally{x.down();}});
 
-for(const[level,mods]of[['easy',''],['medium',''],['medium','r'],['easy','h'],['easy','rd']])test(`plays ${level} ${mods||'plain'} to the goal and posts the tree`,async()=>{
+test('the level picker shows each level\'s gene count, beginner first and picked when nothing is saved, and the goal card its own par',async()=>{
+  const x=await up();try{
+    const p=page(x),{D}=p;await p.ready();
+    assert.deepEqual([...D.querySelectorAll('#level button')].map(b=>[b.dataset.v,b.textContent]),Object.entries(LEVELS).map(([k,[n,g]])=>[k,n+'+'+g+' genes']));
+    assert.deepEqual([...D.querySelectorAll('#level button')].slice(0,3).map(b=>b.textContent),['Beginner+0 genes','Easy+2 genes','Medium+4 genes']);
+    assert.equal(D.querySelector('#level [aria-pressed=true]').dataset.v,'beginner');
+    const{day}=dayIn('America/Los_Angeles');
+    for(const level of Object.keys(LEVELS)){press(D,`#level [data-v=${level}]`);const P=puzzle(level,dailyIndex(level,day),'');
+      assert.equal(D.getElementById('goalPar').textContent,'Par: '+P.par+' generation'+(P.par===1?'':'s'),level);}
+    assert.deepEqual(p.errs,[]);
+  }finally{x.down();}});
+// The goal's green pairs at each gene, and its yellow alleles (in every green pair), worked out as the page does.
+const greens=P=>{const nm=coatName(P.goal),pk=p=>p.slice().sort((a,b)=>a-b).join();
+  return LOCI.map((L,l)=>{if(l>=COAT||!P.active.includes(l))return null;if(L.x)return new Set([pk(P.goal[l])]);
+    const al=[...new Set(P.pool.flatMap(h=>h.g[l]).concat(P.goal[l]))].filter(i=>i>=0).sort((a,b)=>a-b),ok=new Set();
+    for(const i of al)for(const j of al)if(i<=j){const g=P.goal.slice();g[l]=[i,j];if(!info(l,[i,j]).lost&&coatName(g)===nm)ok.add(pk([i,j]));}
+    return ok.size&&ok.size<al.length*(al.length+1)/2?ok:null;});};
+test('choosing a code starts each gene on a green choice where there is one, else on the most yellow, unless that foal can\'t be had',async()=>{
+  const x=await up();try{
+    const p=page(x,{seed:4}),{D}=p;await p.ready();let green=0,most=0,kept=0;
+    for(const level of Object.keys(LEVELS)){press(D,'#bSettings');press(D,`#level [data-v=${level}]`);press(D,'#bStart');
+    const{day}=dayIn('America/Los_Angeles'),P=puzzle(level,dailyIndex(level,day),''),N=greens(P),pk=s=>s.split(',').map(Number).sort((a,b)=>a-b).join();
+    const yellow=(l,s)=>{const ps=[...N[l]].map(k=>k.split(',').map(Number)),w=ps[0].filter(a=>ps.every(q=>q.includes(a)));return s.split(',').map(Number).filter(a=>w.includes(a)).length;};
+    const picks=[...D.querySelectorAll('#herd .pick')],sexOf=b=>/stallion/.test(b.closest('.card').textContent)?'M':'F';
+    for(const f of picks.filter(b=>sexOf(b)==='F'))for(const m of picks.filter(b=>sexOf(b)==='M')){
+      if(f.getAttribute('aria-pressed')!=='true')f.click();if(m.getAttribute('aria-pressed')!=='true')m.click();press(D,'#bSee');
+      for(const name of [...D.querySelectorAll('#dlgIn [data-coat]')].map(b=>b.dataset.coat)){
+        press(D,[...D.querySelectorAll('#dlgIn [data-coat]')].find(b=>b.dataset.coat===name));
+        for(const fs_ of [...D.querySelectorAll('#dlgIn fieldset')]){
+          const opts=[...fs_.querySelectorAll('[data-gene]')],l=+opts[0].dataset.gene;if(opts.length<2||!N[l])continue;
+          const on=opts.find(b=>b.getAttribute('aria-pressed')==='true'),score=b=>N[l].has(pk(b.dataset.count))?100:yellow(l,b.dataset.count);
+          const top=Math.max(...opts.map(score)),best=opts.find(b=>score(b)===top),isGreen=top===100;
+          if(score(on)===top){isGreen?green++:most++;assert.equal(on.classList.contains('need'),isGreen,LOCI[l].id);continue;}
+          // the one exception: the best choice makes a foal the pair can't have, or a different coat
+          const was=on.dataset.count;press(D,best);
+          assert.ok([...D.querySelectorAll('#dlgIn [data-add]')].every(b=>b.disabled),`${name} ${LOCI[l].id}: started on ${was}, though ${best.dataset.count} scores more and fits`);
+          press(D,D.querySelector(`#dlgIn [data-gene="${l}"][data-count="${was}"]`));kept++;}
+        press(D,'#dlgIn [data-act=back]');}
+      D.getElementById('dlg').close();}}
+    // (this bank's dailies give a few green starts: most genes with a choice there have no green option)
+    assert.ok(green>=3&&most>=20,`checked ${green} green and ${most} most-yellow starts (${kept} kept their first choice)`);
+    assert.deepEqual(p.errs,[]);
+  }finally{x.down();}});
+for(const[level,mods]of[['beginner',''],['beginner','hd'],['easy',''],['medium',''],['medium','r'],['easy','h'],['easy','hd'],['medium','x'],['easy','hdx']])test(`plays ${level} ${mods||'plain'} to the goal and posts the tree`,async()=>{
   const x=await up();try{
     const p=page(x,{seed:level.length*7+mods.length}),{D}=p;await p.ready();
     assert.equal(p.cmds[0].args.scope.join(),'identify');assert.ok(p.asked.every(u=>u.startsWith('/.proxy/api/')),p.asked.join());
@@ -105,7 +149,7 @@ for(const[level,mods]of[['easy',''],['medium',''],['medium','r'],['easy','h'],['
   }finally{x.down();}});
 test('when the bot may not post, the page says so and can try again',async()=>{
   let no=true;const x=await up({refuse:()=>no});try{
-    const p=page(x),{D}=p;await p.ready();const{day}=dayIn('America/Los_Angeles');play(D,puzzle('easy',dailyIndex('easy',day),''));
+    const p=page(x),{D}=p;await p.ready();const{day}=dayIn('America/Los_Angeles');play(D,puzzle('beginner',dailyIndex('beginner',day),''));
     await until(()=>/couldn't post in this channel/.test(D.getElementById('postNote').textContent),'the reason');assert.equal(D.getElementById('bPost').textContent,'Try posting again');
     no=false;press(D,'#bPost');await until(()=>/is posted/.test(D.getElementById('postNote').textContent),'the post');assert.equal(x.posts.length,1);assert.deepEqual(p.errs,[]);
   }finally{x.down();}});

@@ -4,7 +4,7 @@ import path from 'node:path';
 // Keys for hard are still taken (the level is out for now): a page left open from before would otherwise be refused
 // on every save. The game no longer reads them.
 // Save names: ui, or game/score/know + (a score's puzzle-bank tag) + level + number + the modifier letters in MODS order.
-const LIMIT=1_500_000,KEY=/^(ui|(game|score|know)\.([0-9a-z]{1,8}\.)?(easy|medium|hard)\.\d{1,4}(\.r?h?d?a?w?)?)$/;
+const LIMIT=1_500_000,KEY=/^(ui|(game|score|know)\.([0-9a-z]{1,8}\.)?(beginner|easy|medium|hard|expert)\.\d{1,4}(\.r?h?d?a?w?x?)?)$/;
 
 function store(dir){
   const cache=new Map(),busy=new Map();

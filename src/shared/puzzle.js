@@ -6,19 +6,21 @@ const BANK_ID=(()=>{let h=2166136261;for(const c of JSON.stringify(BANK)){h^=c.c
 // Famous horses from github.com/9-7-8/foundation-horses (puzzle/foundation.json), by their genes in the puzzle's code.
 import FOUNDERS from './founders.json' with {type:'json'};
 
-// Hard (['Hard',4], 16 founders) is out for now: its puzzles took too long to make (tools/README.md). LV keeps its seed.
-const LEVELS={easy:['Easy',2],medium:['Medium',3]};
+// Each level: its name and the number of genes on the goal (besides extension and agouti, which can be any pair).
+// Par isn't the level's: each puzzle has its own (r in the bank). Hard (6) and expert (8) aren't made yet (tools/README.md).
+const LEVELS={beginner:['Beginner',0],easy:['Easy',2],medium:['Medium',4]};
 const MODS=[ // id, name, times, what it does
   ['r','Random codes',3,'you pick only a foal\'s coat and sex, and its exact code falls by chance.'],
   ['h','Hidden genetics',2,'the starting herd\'s and the goal\'s codes are hidden. With random codes on too, every code is hidden.'],
-  ['d','More disease',2,'the starting herd carries far more lethal genes, and the goal foal must be healthy. Only with random codes.'],
+  ['d','More disease',3,'the starting herd carries far more lethal genes, and the goal foal must be healthy. Only with hidden genetics.'],
   ['a','Adult greys',1.5,'grey horses are drawn fully grey, so the colour under the grey can\'t be seen. Only with hidden genetics.'],
-  ['w','No dominant white',0.7,'no starting horse carries dominant white, so no foal can have it either. Only with hidden genetics.']];
-// Some modifiers count only with another on: adult greys needs hidden genetics, more disease needs random codes.
-const NEEDS={a:'h',d:'r',w:'h'};
+  ['w','No dominant white',0.7,'no starting horse carries dominant white, so no foal can have it either. Only with hidden genetics.'],
+  ['x','Decoys',1.5,'a quarter more starting horses, none of them needed. Par stays the same.']];
+// Some modifiers count only with another on: adult greys, more disease and no dominant white need hidden genetics.
+const NEEDS={a:'h',d:'h',w:'h'};
 const real=mods=>[...mods].filter(k=>!NEEDS[k]||mods.includes(NEEDS[k])).join('');
 const NAMES='Juniper,Bramble,Clover,Thistle,Marigold,Fennel,Sorrel,Willow,Aspen,Hazel,Rowan,Sage,Linden,Yarrow,Tansy,Heather,Laurel,Poppy,Cedar,Maple,Alder,Bracken,Cricket,Sparrow,Wren,Lark,Finch,Magpie,Plover,Heron,Kestrel,Merlin,Osprey,Swift,Dapper,Biscuit,Pepper,Nutmeg,Cinnamon,Ginger,Saffron,Paprika,Treacle,Toffee,Pretzel,Waffle,Pumpkin,Acorn,Hickory,Walnut,Pecan,Almond,Quince,Damson,Cherry,Apricot,Fig,Olive,Barley,Oats,Rye,Millet,Harvest,Autumn,Winter,Solstice,Equinox,Comet,Orbit,Nova,Eclipse,Meteor,Lantern,Ember,Cinder,Flint,Slate,Granite,Pebble,Cobble,Quartz,Agate,Jasper,Garnet,Opal,Topaz,Pearl,Coral,Tide,Ripple,Brook,River,Delta,Harbor,Anchor,Compass,Voyage,Drift,Mist,Drizzle,Thunder,Zephyr,Gale,Breeze,Storm,Rainy,Puddle,Meadow,Prairie,Canyon,Mesa,Summit,Ridge,Valley,Fable,Riddle,Rhyme,Sonnet,Ballad,Waltz,Tango,Polka,Fiddle,Banjo,Cello,Piccolo,Tempo,Domino,Checkers,Puzzle,Rook,Bishop,Knight,Jubilee,Carnival,Ribbon,Velvet,Tweed,Denim,Calico,Gingham,Paisley,Button,Thimble,Bobbin'.split(',');
-const LV={easy:0,medium:1,hard:2};
+const LV={easy:0,medium:1,hard:2,beginner:3,expert:4};
 const pl=(n,w)=>n+' '+w+(n===1?'':'s'), cap=s=>s[0].toUpperCase()+s.slice(1);
 
 // A horse's code: its sex letter, then the engine's code (two characters per locus). The goal's code may leave the sex out.
@@ -32,7 +34,7 @@ function oldCode(s,male){
 }
 const dec=(s,sex)=>{if(/^[FM]/.test(s)){sex=s[0];s=s.slice(1);}sex??='F';return{sex,g:/^[012]+$/.test(s)&&(s.length===11||s.length===13)?oldCode(s,sex==='M'):decode(s)};};
 const codeOf=h=>h.sex+encode(h.g);
-const dailyIndex=(level,day)=>Math.floor(mulberry((day*3+LV[level])*2654435761|0)()*BANK[level].length);
+const dailyIndex=(level,day)=>Math.floor(mulberry((day*5+LV[level])*2654435761|0)()*BANK[level].length);
 const times=mods=>MODS.reduce((t,m)=>real(mods).includes(m[0])?t*m[2]:t,1);
 const modLetters=mods=>MODS.filter(m=>real(mods).includes(m[0])).map(m=>m[0]).join('');
 
@@ -42,7 +44,12 @@ const KW=LOCI.findIndex(L=>L.al.some(a=>/^W\d/.test(a))),isW=a=>a>=0&&/^W\d/.tes
 const hasW=b=>[b.g,...b.p,...b.s].some(c=>dec(c).g[KW].some(isW));
 function puzzle(level,index,mods){
   mods=real(mods);let j=index;if(mods.includes('w')){const L=BANK[level];for(let k=0;k<L.length&&hasW(L[j]);k++)j=(j+1)%L.length;}
-  const b=BANK[level][j],sick=mods.includes('d'),pool=(sick?b.s:b.p).map(s=>dec(s)),goal=dec(b.g).g;
+  const b=BANK[level][j],sick=mods.includes('d'),goal=dec(b.g).g;let pool=(sick?b.s:b.p).map(s=>dec(s));
+  // Decoys: the bank's extra horses for this puzzle (the maker proved they change neither par nor the par foals), each
+  // put among the mares or the stallions at a place fixed by the puzzle, so they can't be told by where they stand.
+  if(mods.includes('x')){const r=mulberry(j*733+LV[level]*19+5);for(const h of(sick?b.xs:b.x).map(s=>dec(s))){
+    const lo=h.sex==='F'?0:pool.findIndex(x=>x.sex==='M')<0?pool.length:pool.findIndex(x=>x.sex==='M'),hi=h.sex==='F'?(pool.findIndex(x=>x.sex==='M')<0?pool.length:pool.findIndex(x=>x.sex==='M')):pool.length;
+    pool.splice(lo+Math.floor(r()*(hi-lo+1)),0,h);}}
   // the genes in play: any the starting herd or the goal has other than plain copies of, and always extension and agouti
   return{level,index,mods,healthy:sick,random:mods.includes('r'),hidden:mods.includes('h'),adult:mods.includes('a'),goal,pool,
     active:LOCI.map((_,l)=>l).filter(l=>LOCI[l].always||pool.some(h=>!isPlain(l,h.g[l]))||!isPlain(l,goal[l])),par:b.r,parFoals:sick?b.fs:b.f};
