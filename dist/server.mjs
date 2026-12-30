@@ -44,7 +44,7 @@ function gene(raw) {
       if (viable && live) {
         if (memo.has(dk)) id = memo.get(dk);
         else {
-          for (const e of inter.table) if (same(e.alleles, row.alleles) && Object.entries(e.with).every(([l, q]) => context[l] && same(q, context[l]))) {
+          for (const e of inter.table) if (same(e.alleles, row.alleles) && Object.entries(e.with).every(([l, q2]) => context[l] && same(q2, context[l]))) {
             id = e.phenotype;
             break;
           }
@@ -280,13 +280,13 @@ function mulberry(s) {
 function foalPairs(l, a, b, sex) {
   const out = /* @__PURE__ */ new Map(), X = LOCI[l].x, s = X ? sex === "M" ? [-1] : [b[0] < 0 ? b[1] : b[0]] : b;
   for (const x of a) for (const y of s) {
-    const q = norm(x, y), k = pk(q), o = out.get(k), p = 1 / (2 * s.length);
+    const q2 = norm(x, y), k = pk(q2), o = out.get(k), p = 1 / (2 * s.length);
     if (o) o[1] += p;
-    else out.set(k, [q, p]);
+    else out.set(k, [q2, p]);
   }
   return [...out.values()];
 }
-var canCome = (a, b, g, sex) => g.every((p, l) => foalPairs(l, a[l], b[l], sex).some(([q]) => q[0] === p[0] && q[1] === p[1]));
+var canCome = (a, b, g, sex) => g.every((p, l) => foalPairs(l, a[l], b[l], sex).some(([q2]) => q2[0] === p[0] && q2[1] === p[1]));
 var NAMED = /* @__PURE__ */ new Set();
 var PRESENT = /* @__PURE__ */ new Set();
 for (const part of ["base", "rewrites", "additions", "overrides"]) for (const r of oeg_default.names[part]) for (const w of r.when) {
@@ -1297,7 +1297,7 @@ var wants = (N, l) => {
   const ok = N && N[l];
   if (!ok) return /* @__PURE__ */ new Set();
   const ps = [...ok].map((k) => k.split(",").map(Number));
-  return new Set(ps[0].filter((a) => ps.every((q) => q.includes(a))));
+  return new Set(ps[0].filter((a) => ps.every((q2) => q2.includes(a))));
 };
 function tally(N, g) {
   let green = 0, yellow = 0, of = 0;
@@ -1324,17 +1324,17 @@ var QUESTS = [
   ["harder", "Win easy or harder", (g) => g.P.level !== "beginner"]
 ];
 function questsFor(day) {
-  const r = mulberry(day * 7919 + 17), a = QUESTS.map((q) => q[0]);
+  const r = mulberry(day * 7919 + 17), a = QUESTS.map((q2) => q2[0]);
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(r() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a.slice(0, 3);
 }
-var questText = (id) => QUESTS.find((q) => q[0] === id)?.[1] || id;
+var questText = (id) => QUESTS.find((q2) => q2[0] === id)?.[1] || id;
 var questsDone = (game, day) => questsFor(day).filter((id) => {
   try {
-    return !!QUESTS.find((q) => q[0] === id)[2](game);
+    return !!QUESTS.find((q2) => q2[0] === id)[2](game);
   } catch {
     return false;
   }
@@ -2036,27 +2036,63 @@ var HOOF = ["M57 134L65 134L68 140L58 140Z", "M125 134L132 134L136 140L126 140Z"
 var MANE = "M152 8C143 9 136 14 130 23C123 34 114 44 105 50C111 53 118 52 123 48C126 52 131 50 133 44C137 45 140 40 140 34C145 33 146 27 146 22C150 20 153 14 152 8Z";
 var LOCK = "M151 9C156 11 161 17 163 25C158 22 153 18 150 13Z";
 var TAIL = "M44 50C34 48 26 56 24 70C22 86 27 98 20 114C29 113 36 104 37 92C38 80 36 68 42 60Z";
+var TAIL_IN = "M42 57C37 66 37 80 37 92C36 104 29 112 20 114C25 104 28 92 29 80C30 70 35 62 42 57Z";
+var TAIL_OUT = "M44 50C34 48 26 56 24 70C22 86 27 98 20 114C24 102 25 88 28 74C30 62 36 54 44 52Z";
+var STRANDS = "M41 55C33 64 31 80 30 94C29 104 25 110 21 113M37 54C30 62 28 76 27 90M150 10C142 14 136 22 130 31C124 39 116 46 109 50M146 19C140 27 134 37 127 45";
+var MUZZLE = "M176 36L190 40L190 60L172 58Z";
 var W = "#fbf8f2";
+var WF = "#e6e1d8";
 var PINK = "#e8b3a4";
 var mix = (a, b, k) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.substr(i, 2), 16) * (1 - k) + parseInt(b.substr(i, 2), 16) * k).toString(16).padStart(2, "0")).join("");
-var FACE = {
-  star: "M162 17L165 15L168 18L165 21Z",
-  snip: "M181 44L185 46L184 50L180 47Z",
-  stripe: "M160 15C163 15 166 18 168 22L180 38C183 42 185 45 184 48L181 47L176 40L164 23C162 20 160 18 160 15Z",
-  blaze: "M158 13C163 13 167 18 170 23L184 40C187 44 187 50 184 53L178 50L170 38L161 24C159 20 157 16 158 13Z",
-  bald: "M155 9C163 11 168 17 172 25L186 41C189 47 187 56 180 57L172 53L163 38C158 30 154 20 155 9Z"
+var n1 = (v) => +v.toFixed(1);
+var q = (p) => n1(p[0]) + " " + n1(p[1]);
+var lerp = (a, b, t) => a + (b - a) * t;
+var poly = (pts) => "M" + pts.map(q).join("L") + "Z";
+var smooth = (pts) => {
+  const n = pts.length, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  let d = "M" + q(m(pts[n - 1], pts[0]));
+  for (let i = 0; i < n; i++) d += "Q" + q(pts[i]) + " " + q(m(pts[i], pts[(i + 1) % n]));
+  return d + "Z";
 };
-var legWhite = (top, ragged) => [0, 1, 2, 3].map((i) => {
-  const x = [50, 118, 36, 130][i], t = top[i];
-  if (!t) return "";
-  return ragged ? `<path d="M${x - 14} ${t + 4}L${x} ${t}L${x + 6} ${t + 5}L${x + 14} ${t - 2}L${x + 24} ${t + 3}V141H${x - 14}Z" fill="${W}"/>` : `<path d="M${x - 14} ${t}H${x + 24}V141H${x - 14}Z" fill="${W}"/>`;
+var ring = (R, cx, cy, rx, ry, n, jag, rot = 0) => Array.from({ length: n }, (_, i) => {
+  const a = i / n * Math.PI * 2, f = 1 - jag / 2 + R() * jag, x = Math.cos(a) * rx * f, y = Math.sin(a) * ry * f;
+  return [cx + x * Math.cos(rot) - y * Math.sin(rot), cy + x * Math.sin(rot) + y * Math.cos(rot)];
 });
-var dots = (seed, n, [x0, y0, x1, y1], r, c, op = 1) => {
-  let s = seed * 9301 + 49297, out = "";
-  const R = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-  for (let i = 0; i < n; i++) out += `<ellipse cx="${(x0 + R() * (x1 - x0)).toFixed(1)}" cy="${(y0 + R() * (y1 - y0)).toFixed(1)}" rx="${(r * (0.6 + R() * 0.6)).toFixed(1)}" ry="${(r * (0.5 + R() * 0.5)).toFixed(1)}"/>`;
-  return `<g fill="${c}" opacity="${op}">${out}</g>`;
+var EDGE = [[155, 9], [160, 13], [165, 19], [169, 25], [173, 31], [177, 36], [181, 41], [184, 45.5], [185.5, 49], [184, 53.5], [181, 56.5]];
+var edge = (u) => {
+  const i = Math.max(0, Math.min(9, Math.floor(u))), f = u - i, a = EDGE[i], b = EDGE[i + 1], tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty);
+  return [a[0] + tx * f, a[1] + ty * f, ty / l, -tx / l];
 };
+var faceBand = (R, u0, u1, w0, w1, jag) => {
+  const o = [], i = [];
+  for (let k = 0; k <= 8; k++) {
+    const u = lerp(u0, u1, k / 8), [x, y, nx, ny] = edge(u), w = lerp(w0, w1, k / 8) * (1 + (R() - 0.5) * jag);
+    o.push([x + nx * 4, y + ny * 4]);
+    i.unshift([x - nx * w, y - ny * w]);
+  }
+  return (jag > 0.3 ? poly : smooth)([...o, ...i]);
+};
+var C110 = [56, 127.5, 44.5, 138];
+var C133 = [61, 128.5, 47, 138.5];
+var legX = (i, y) => y >= 110 ? lerp(C110[i], C133[i], (y - 110) / 23) : C110[i];
+function legShape(R, i, t, kind) {
+  const x = legX(i, t);
+  if (kind === "jag") {
+    const pts = [[x - 12, 142]];
+    for (let k = 0; k <= 6; k++) {
+      const sp = R() < 0.25 ? -6 - R() * 8 : 0;
+      pts.push([x - 12 + k * 4, t + (R() - 0.5) * 7 + sp]);
+    }
+    pts.push([x + 12, 142]);
+    return poly(pts);
+  }
+  if (kind === "irr") {
+    const xp = x + (R() - 0.5) * 8, h = 4 + R() * 7, a = R() < 0.5;
+    return `M${n1(x - 12)} ${n1(t + h * (a ? 0.9 : 0.2))}Q${n1(xp - 3)} ${n1(t + 1)} ${n1(xp)} ${n1(t - h * 0.5)}Q${n1(xp + 3)} ${n1(t + 1)} ${n1(x + 12)} ${n1(t + h * (a ? 0.2 : 0.9))}V142H${n1(x - 12)}Z`;
+  }
+  const s = (R() - 0.5) * 3;
+  return `M${n1(x - 12)} ${n1(t + s)}Q${n1(x)} ${n1(t + (R() - 0.5) * 2)} ${n1(x + 12)} ${n1(t - s)}V142H${n1(x - 12)}Z`;
+}
 function look(g, adult = false) {
   const s = shows(g), pg = s.pigment, ph = (id) => s[id]?.[0], on = (id) => s[id]?.[2] ? s[id][0] : null;
   const base = pg.eumelanin === "absent" ? 0 : pg.eumelanin === "points" ? 1 : 2;
@@ -2082,11 +2118,11 @@ function look(g, adult = false) {
     skin = "#d8a896";
   }
   if (on("champagne")) {
-    r = ["#d9b26a", "#c99f68", "#8b6f5a"][base];
-    kb = "#8b6f5a";
-    k = "#7a5a44";
-    hair = base === 0 ? "#e7c98f" : hair;
-    skin = "#d9a59a";
+    r = ["#dcb46a", "#cfa565", "#8f7a66"][base];
+    kb = "#8f7a66";
+    k = "#6e4f3c";
+    hair = base === 0 ? "#ecd09a" : hair;
+    skin = "#d6a3a6";
     freckle = true;
     eye = "#b8862b";
   }
@@ -2119,22 +2155,14 @@ function look(g, adult = false) {
   if (du === "primitive-marks") stripe = mix(base === 0 ? r : k, "#000000", 0.3);
   const so = on("sooty"), pa = on("pangare");
   const kit = on("kit"), spl = [on("mitf"), on("pax3")].filter((x) => x === "splash" || x === "splash-bold"), lp = on("leopard");
-  if (spl.length) eye = "#5d9fd0";
   let gr = 0, wh = false;
   if (on("grey")) {
     if (adult) {
       gr = 2;
-      b = "#d8d5cf";
-      p = "#c3bfb8";
+      b = "#d9d6d0";
+      p = "#bdb9b2";
       mn = "#ebe8e2";
-      stripe = null;
-    } else {
-      gr = 1;
-      b = mix(b, "#c9c6c0", 0.4);
-      p = mix(p, "#b9b5ae", 0.3);
-      mn = mix(mn, "#e2ded8", 0.5);
-      if (stripe) stripe = mix(stripe, "#c9c6c0", 0.4);
-    }
+    } else gr = 1;
   }
   if (kit === "dominant-white") {
     b = W;
@@ -2145,7 +2173,7 @@ function look(g, adult = false) {
     wh = true;
     skin = PINK;
   }
-  return {
+  const L = {
     b,
     p,
     m: mn,
@@ -2172,6 +2200,8 @@ function look(g, adult = false) {
     lpEye: !!lp,
     pale: !!skin && !freckle
   };
+  if (gr === 2) Object.assign(L, { base: -1, eye: "#17110f", skin: null, freckle: false, stripe: null, sh: null, so: null, pa: null, ro: false, rb: null, pale: false });
+  return L;
 }
 var _h = 0;
 var rng = (seed, g) => {
@@ -2189,117 +2219,308 @@ var rng = (seed, g) => {
   };
 };
 function horseSVG(g, label, seed = 0, adult = false) {
-  const L = look(g, adult), id = "h" + ++_h, j = seed * 37 % 9 - 4, k = seed * 53 % 7 - 3;
-  const far = mix(L.b, "#000000", 0.22), farP = mix(L.p, "#000000", 0.2), shade = mix(L.b, "#000000", 0.3), lite = mix(L.b, "#ffffff", 0.28);
-  const gr = (n, a, b) => `<linearGradient id="${id + n}" x1="0" y1="78" x2="0" y2="140" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="${a}"/><stop offset=".52" stop-color="${b}"/></linearGradient>`;
-  let legs = [0, 0, 0, 0], ragged = false, face = null, belly = 0;
-  const up = (t, rag) => {
-    legs = legs.map((v, i) => t[i] && (!v || t[i] < v) ? t[i] : v);
-    if (rag) ragged = true;
+  const L = look(g, adult), id = "h" + ++_h, key2 = JSON.stringify(L);
+  const S = (k) => rng(seed * 13 + k, key2);
+  let { b, p, m: mn } = L;
+  const defs = [], soft = {};
+  const sf = (c, o) => {
+    const k = c + o;
+    if (!soft[k]) {
+      soft[k] = id + "r" + Object.keys(soft).length;
+      defs.push(`<radialGradient id="${soft[k]}"><stop offset=".2" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`);
+    }
+    return `url(#${soft[k]})`;
   };
-  const faceUp = (f) => {
-    const o = ["star", "snip", "stripe", "blaze", "bald"];
-    if (!face || o.indexOf(f) > o.indexOf(face)) face = f;
+  const blob = (cx, cy, rx, ry, c, o) => `<ellipse cx="${n1(cx)}" cy="${n1(cy)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="${sf(c, n1(o))}"/>`;
+  let st = 0;
+  if (L.gr === 1) {
+    st = 0.2 + S(1)() * 0.65;
+    b = mix(b, "#9d9a96", st * 0.55);
+    b = mix(b, "#dcd9d3", Math.max(0, st - 0.35) * 1.1);
+    p = mix(p, "#8d8984", st * 0.45);
+    mn = mix(mn, "#e2ded8", st * 0.7);
+  }
+  if (L.gr === 2) st = 1;
+  const far = mix(b, "#000000", 0.22), farP = mix(p, "#000000", 0.2), shade = mix(b, "#000000", 0.3);
+  const gr = (n, a, c) => `<linearGradient id="${id + n}" x1="0" y1="78" x2="0" y2="140" gradientUnits="userSpaceOnUse"><stop offset=".25" stop-color="${a}"/><stop offset=".52" stop-color="${c}"/></linearGradient>`;
+  defs.push(gr("a", b, p), gr("f", far, farP));
+  const legs = [0, 0, 0, 0], kinds = ["", "", "", ""], RL = S(2);
+  const leg = (i, t, kind) => {
+    t = Math.max(78, t);
+    if (!legs[i] || t < legs[i]) {
+      legs[i] = t;
+      kinds[i] = kind;
+    }
   };
-  if (L.to) up([112, 112, 112, 112]);
-  if (L.fr) faceUp("blaze");
+  const someLegs = (n, lo, hi, kind) => {
+    const o = RL() < 0.7 ? [2, 0, 3, 1] : [3, 1, 2, 0];
+    if (RL() < 0.5) [o[0], o[1]] = [o[1], o[0]];
+    for (let j = 0; j < n; j++) leg(o[j], lo + RL() * (hi - lo), kind(RL));
+  };
+  let face = null;
+  const RF = S(3);
+  const faceUp = (lvl, style = "clean") => {
+    if (!face || lvl > face.lvl || lvl === face.lvl && style !== "clean") face = { lvl, style };
+  };
+  const evenOrIrr = (r) => r() < 0.3 ? "irr" : "even";
   if (L.mk === "minimal-markings") {
-    faceUp("star");
-    up([0, 0, 132, 0]);
+    const r = RL();
+    if (r < 0.65) faceUp(0);
+    if (r > 0.5) someLegs(1, 129, 133, () => "even");
   }
   if (L.mk === "markings") {
-    faceUp("star");
-    faceUp("snip");
-    up([0, 0, 124, 126]);
+    faceUp(RF() < 0.6 ? 1 : 0);
+    someLegs(1 + (RL() < 0.5), 114, 127, evenOrIrr);
   }
   if (L.mk === "bold-markings") {
-    faceUp("stripe");
-    up([124, 126, 122, 124]);
+    faceUp(2);
+    someLegs(3 + (RL() < 0.5), 110, 124, evenOrIrr);
   }
   if (L.mk === "broad-markings") {
-    faceUp("blaze");
-    up([112, 116, 110, 114]);
+    faceUp(3);
+    someLegs(3 + (RL() < 0.6), 96, 110, evenOrIrr);
   }
-  const K = L.kit, sab = { sabino: 1, "sabino-like": 1, "sabino-to-white": 2, "boosted-white": 2, "near-white": 3, "almost-white": 3 }[K] || 0;
-  if (sab) {
-    faceUp(sab > 1 ? "bald" : "blaze");
-    up(sab > 1 ? [96, 98, 94, 96] : [106, 108, 104, 106], true);
-    belly = Math.max(belly, sab);
+  const RT = S(4), toE = L.to ? 0.06 + 0.9 * (RT() + RT()) / 2 : 0;
+  if (L.to) for (let i = 0; i < 4; i++) leg(i, (toE > 0.65 ? 90 : 100) + RT() * 14, "even");
+  const RO = S(5), frE = L.fr ? 0.05 + RO() * 0.95 : 0;
+  if (L.fr) {
+    faceUp(RO() < 0.6 ? 4 : 3);
+    if (RO() < 0.25) leg(Math.floor(RO() * 4), 130, "even");
   }
-  for (const x of L.spl) {
-    faceUp(x === "splash-bold" ? "bald" : "blaze");
-    up(x === "splash-bold" ? [92, 94, 90, 92] : [110, 112, 108, 110]);
-    belly = Math.max(belly, x === "splash-bold" ? 3 : 1.5);
+  const RK = S(6), K = L.kit, span = { sabino: [0.15, 0.55], "sabino-like": [0.05, 0.7], "sabino-to-white": [0.2, 1], "boosted-white": [0.45, 1], "near-white": [0.9, 0.98], "minimal-white": [0, 0.12] }[K];
+  let sbE = span && !(K === "minimal-white" && RK() < 0.5) ? lerp(span[0], span[1], RK()) : -1;
+  if (K === "almost-white") sbE = 0.97;
+  if (sbE >= 0) {
+    if (sbE < 0.12) faceUp(RK() < 0.5 ? 0 : 2, "jag");
+    else faceUp(sbE < 0.4 ? 3 : 4, "jag");
+    const n = sbE < 0.1 ? 1 + (RK() < 0.5) : sbE < 0.3 ? 2 + Math.floor(RK() * 3) : 4;
+    someLegs(n, Math.max(80, 118 - sbE * 70), Math.max(86, 128 - sbE * 50), () => "jag");
   }
-  const hoof = legs.map((t) => t && t < 134 || L.pale || L.wh ? "#c9ad8c" : "#3a322d");
-  const legW = legWhite(legs, ragged);
-  const R = rng(seed, g), blob = (cx, cy, rx, ry, n, jag, smooth) => {
-    const pts = [];
-    for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2, f2 = 1 - jag / 2 + R() * jag;
-      pts.push([cx + Math.cos(a) * rx * f2, cy + Math.sin(a) * ry * f2]);
+  const RS = S(7);
+  let spE = -1, blueEye = false;
+  for (const x of L.spl) spE = Math.max(spE, x === "splash-bold" ? lerp(0.6, 1, RS()) : RS() * 0.75);
+  if (spE >= 0) {
+    blueEye = RS() < 0.65;
+    if (spE < 0.15) {
+      faceUp(spE < 0.07 ? 0 : 3);
+      someLegs(1 + (RS() < 0.5), 112, 128, () => "even");
+    } else {
+      faceUp(spE < 0.4 ? 3 : 4);
+      for (let i = 0; i < 4; i++) leg(i, Math.min(lerp(118, 70, spE) + RS() * 10, lerp(140, 60, spE) + 8), "even");
     }
-    if (!smooth) return `<path d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join("L")}Z" fill="${W}"/>`;
-    const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], f = (v) => v.toFixed(1);
-    let d = `M${m(pts[n - 1], pts[0]).map(f).join(" ")}`;
-    for (let i = 0; i < n; i++) {
-      const q = m(pts[i], pts[(i + 1) % n]);
-      d += `Q${f(pts[i][0])} ${f(pts[i][1])} ${f(q[0])} ${f(q[1])}`;
-    }
-    return `<path d="${d}Z" fill="${W}"/>`;
-  };
-  let tobPatch = "";
-  {
-    const n = 2 + Math.floor(R() * 3);
-    for (let i = 0; i < n; i++) {
-      const cx = 48 + R() * 92;
-      tobPatch += blob(cx, 48 + R() * 22, 10 + R() * 16, 22 + R() * 20, 9, 0.5, true);
-    }
-    if (R() < 0.6) tobPatch += blob(128 + R() * 10, 52 + R() * 8, 8 + R() * 6, 12 + R() * 6, 7, 0.4, true);
   }
-  let frm = "";
-  {
-    const n = 1 + Math.floor(R() * 3);
-    for (let i = 0; i < n; i++) frm += blob(60 + R() * 58, 66 + R() * 14, 10 + R() * 22, 5 + R() * 9, 14, 0.7, false);
-    if (R() < 0.5) frm += blob(130 + R() * 6, 58 + R() * 6, 5 + R() * 4, 5 + R() * 4, 9, 0.6, false);
-  }
-  let inner = `<path d="M30 96C60 78 110 92 150 70L150 104H30Z" fill="${shade}" opacity=".28"/><path d="M46 52C62 46 88 58 108 53C90 64 62 60 46 60Z" fill="${lite}" opacity=".35"/>`;
-  if (L.sh === "darkest") inner += `<g fill="#b0673a" opacity=".55"><ellipse cx="180" cy="49" rx="7" ry="6"/><ellipse cx="128" cy="86" rx="9" ry="5"/><ellipse cx="62" cy="84" rx="8" ry="5"/></g>`;
+  if (L.lp === "leopard" || L.lp === "fewspot" || sbE >= 0.92 || spE >= 0.95) for (let i = 0; i < 4; i++) leg(i, 78, "even");
+  let inner = "";
+  if (L.sh === "darkest") inner += blob(181, 49, 9, 8, "#b0673a", 0.6) + blob(126, 86, 11, 7, "#b0673a", 0.5) + blob(62, 84, 10, 7, "#b0673a", 0.5);
   if (L.so) {
-    const d = { "faint-sooty": [0.22, 6], sooty: [0.4, 14], "heavy-sooty": [0.55, 24], "extreme-sooty": [0.7, 40] }[L.so];
-    inner += `<path d="M36 64C38 50 48 45 60 46C76 47 92 56 110 50C120 42 130 28 140 18L150 12L152 30C148 44 148 54 146 ${60 + d[1]}C120 ${60 + d[1]} 80 ${58 + d[1]} 40 ${62 + d[1]}Z" fill="${mix(L.b, "#000000", 0.55)}" opacity="${d[0]}"/>`;
+    const [o, y] = { "faint-sooty": [0.3, 54], sooty: [0.5, 66], "heavy-sooty": [0.62, 82], "extreme-sooty": [0.72, 104] }[L.so], c = mix(b, "#000000", 0.55);
+    defs.push(`<linearGradient id="${id}k" x1="0" y1="40" x2="0" y2="${y}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient>`);
+    inner += `<path d="M24 0H170V${y + 4}H24Z" fill="url(#${id}k)"/>`;
   }
+  let mealyLegs = 0;
   if (L.pa) {
-    const o = { "trace-pangare": 0.3, "mild-pangare": 0.45, pangare: 0.65, "strong-pangare": 0.85 }[L.pa], c = mix(L.b, "#f4e2bc", 0.7);
-    inner += `<g fill="${c}" opacity="${o}"><ellipse cx="181" cy="50" rx="7" ry="7"/><circle cx="163.5" cy="27" r="5"/>${L.pa === "trace-pangare" ? "" : `<path d="M58 88C80 96 112 96 132 88L134 100H56Z"/><ellipse cx="70" cy="80" rx="12" ry="8"/><ellipse cx="126" cy="84" rx="8" ry="6"/>`}</g>`;
+    const lv = { "trace-pangare": 0, "mild-pangare": 1, pangare: 2, "strong-pangare": 3 }[L.pa], c = mix(b, "#f8ebd0", 0.8), o = [0.6, 0.75, 0.9, 1][lv];
+    inner += blob(182, 50, 9 + lv, 8 + lv * 0.8, c, o) + blob(163.5, 27, 5.4 + lv * 0.5, 5 + lv * 0.5, c, o);
+    if (lv >= 1) inner += blob(94, 99, 50 + lv * 4, 7 + lv * 4, c, o) + blob(121, 88, 6 + lv * 2, 5 + lv, c, o * 0.8);
+    if (lv >= 2) inner += blob(174, 48, 8, 6, c, o * 0.8) + blob(64, 86, 10 + lv * 2, 8 + lv, c, o * 0.8);
+    if (lv >= 3) inner += blob(170, 40, 10, 9, c, o * 0.6);
+    mealyLegs = lv >= 2 ? L.base === 0 ? 140 : 112 : 0;
   }
   if (L.stripe) inner += `<path d="M38 60C42 49 50 46.5 58 46.5C74 46.5 90 55.5 111 50" fill="none" stroke="${L.stripe}" stroke-width="4"/><g stroke="${L.stripe}" stroke-width="2" opacity=".75"><path d="M36 101H62M36 106H60M128 98H150M128 103H150M132 58L138 66"/></g><path d="M168 26L190 44L190 60L172 58Z" fill="${L.stripe}" opacity=".25"/>`;
-  if (L.br) inner += `<g fill="none" stroke="${mix(L.b, "#000000", 0.4)}" stroke-width="2.2" opacity=".55" stroke-linecap="round">${[48, 58, 68, 78, 88, 98, 108, 118, 128, 138].map((x, i) => `<path d="M${x} ${48 + i % 3} C${x - 4 + i % 2 * 8} 62 ${x + 5} 72 ${x - 2} ${90 - i % 2 * 6}"/>`).join("")}</g>`;
-  if (L.ro) inner += dots(seed + 3, 140, [40, 48, 148, 98], 1.1, W, 0.75);
-  if (L.rb) inner += dots(seed + 5, L.rb === "strong-rabicano" ? 70 : 40, [40, 60, 100, 96], 1, W, 0.8) + (L.rb === "strong-rabicano" ? `<g stroke="${W}" stroke-width="1.6" opacity=".7">${[82, 90, 98, 106].map((x) => `<path d="M${x} 66L${x - 2} 76M${x - 1} 80L${x - 3} 90"/>`).join("")}</g>` : "");
-  if (L.gr) inner += `<g fill="${mix(L.b, "#ffffff", 0.4)}" opacity="${L.gr === 2 ? 0.3 : 0.6}">${[[62, 62], [78, 58], [94, 64], [110, 60], [70, 76], [88, 80], [104, 76], [120, 70], [132, 58], [56, 74]].map(([x, y], i) => `<circle cx="${x + (seed * 7 + i * 3) % 5}" cy="${y}" r="${4 + i % 3}"/>`).join("")}</g><path d="M150 14C160 18 176 30 190 40L190 60L170 60C160 54 152 46 150 30Z" fill="#ece9e3" opacity="${L.gr === 2 ? 0.2 : 0.5}"/>`;
-  if (L.to) inner += tobPatch;
-  if (L.fr) inner += frm;
-  if (belly) inner += `<path d="M48 ${96 - belly * 5}C70 ${86 - belly * 6} 110 ${86 - belly * 6} 140 ${92 - belly * 5}L146 106H44Z" fill="${W}"/>` + (ragged ? dots(seed + 7, 30, [50, 80 - belly * 6, 140, 92 - belly * 4], 1.3, W) : "");
-  if (L.kit === "near-white" || L.kit === "almost-white") inner += `<path d="M30 30H150V106H30Z" fill="${W}"/>` + dots(seed + 9, 6, [50, 52, 140, 80], 5, L.b) + `<path d="M140 10L160 20L156 40L142 34Z" fill="${W}"/>`;
-  if (L.ma) inner += `<path d="M36 64C38 50 48 45 60 46C76 47 92 56 110 50C120 42 130 28 140 18L148 14L150 30C146 44 144 56 140 70C110 76 70 76 38 72Z" fill="${W}"/>` + dots(seed + 11, 7, [48, 52, 134, 70], 5.5, L.b);
-  const LP = L.lp, base = L.b, spot = (n, box, r) => dots(seed + 13, n, box, r, base);
-  if (LP === "mottled") inner += dots(seed + 15, 90, [60, 52, 120, 94], 1, W, 0.6) + dots(seed + 17, 8, [40, 52, 80, 80], 1.8, W);
-  if (LP === "varnish-roan") inner += `<path d="M30 10H192V106H30Z" fill="${W}" opacity=".62"/><g fill="${base}" opacity=".85"><ellipse cx="168" cy="38" rx="5" ry="4"/><ellipse cx="128" cy="60" rx="6" ry="9"/><ellipse cx="128" cy="88" rx="5" ry="4"/><ellipse cx="56" cy="58" rx="7" ry="6"/><ellipse cx="60" cy="88" rx="5" ry="4"/></g>`;
-  if (LP === "leopard") inner += `<path d="M30 0H192V106H30Z" fill="${W}"/>` + spot(34, [38, 22, 186, 100], 3.2);
-  if (LP === "fewspot") inner += `<path d="M30 0H192V106H30Z" fill="${W}"/>` + spot(5, [56, 72, 132, 92], 2.4);
-  const blanket = (x, sp) => `<path d="M36 64C38 50 48 45 60 46C72 47 ${x - 12} 52 ${x} 52C${x + 4} 64 ${x} 80 ${x - 8} 90C70 92 52 90 40 84Z" fill="${W}"/>` + (sp ? spot(sp, [40, 50, x - 6, 86], 2.8) : "");
-  if (LP === "blanket") inner += blanket(92, 9);
-  if (LP === "snowcap") inner += blanket(92, 0);
-  if (LP === "semi-leopard") inner += blanket(122, 16);
-  if (face) inner += `<path d="${FACE[face]}" fill="${W}"/>` + (face === "blaze" || face === "bald" || face === "stripe" ? `<path d="${FACE.snip}" fill="${W}"/>` : "");
-  const pinkNose = L.skin || face && face !== "star";
-  inner += `<path d="M176 36L190 40L190 60L172 58Z" fill="${pinkNose ? L.skin || PINK : "#1f1917"}" opacity="${pinkNose ? 0.7 : L.base === 0 ? 0.15 : 0.35}"/>`;
-  if (L.freckle) inner += dots(seed + 19, 14, [174, 40, 188, 56], 0.7, "#7a5048", 0.8) + dots(seed + 21, 6, [158, 22, 169, 32], 0.6, "#7a5048", 0.6);
-  const tailW = (L.to ? `<path d="M24 74C32 78 36 78 37.5 82C38 98 30 112 20 114C26 100 23 88 24 74Z" fill="${W}"/>` : "") + (L.ma ? `<path d="M30 56C34 52 40 52 42 58C38 80 34 100 22 113C26 92 26 72 30 56Z" fill="${W}"/>` : "") + (L.rb ? `<g stroke="${W}" stroke-width="2.4" opacity=".85"><path d="M30 58L41 60M28 64L39 66M27 70L38 72"/></g>` : "");
-  const maneW = L.to ? `<path d="M123 48C126 52 131 50 133 44C137 45 140 40 140 34L128 27C121 37 113 45 105 50C111 53 118 52 123 48Z" fill="${W}" opacity=".95"/>` : L.ma ? `<path d="M140 34C145 33 146 27 146 22L134 18C126 30 118 42 108 50C120 50 132 44 140 34Z" fill="${W}" opacity=".9"/>` : "";
-  const stripes = L.lp && L.lp !== "fewspot" ? `<g stroke="#2a221d" stroke-width=".9" opacity=".6"><path d="M45 134L45 140M48 134L49 140M137 134L137 140M140 134L141 140"/></g>` : "";
-  return `<svg viewBox="12 0 180 146" role="img" aria-label="${label}"><defs>${gr("a", L.b, L.p)}${gr("f", far, farP)}<clipPath id="${id}c"><path d="${BODY}"/><path d="${LEGS[2]}"/><path d="${LEGS[3]}"/></clipPath><clipPath id="${id}g"><path d="${LEGS[0]}"/><path d="${LEGS[1]}"/></clipPath></defs><ellipse cx="96" cy="140" rx="68" ry="5" fill="#000" opacity=".18"/><path d="${LEGS[0]}${LEGS[1]}" fill="url(#${id}f)"/><g clip-path="url(#${id}g)">${legW[0]}${legW[1]}${L.lp === "leopard" || L.lp === "fewspot" ? `<path d="M30 80H160V141H30Z" fill="${W}" opacity=".9"/>` : ""}</g><path d="${HOOF[0]}${HOOF[1]}" fill="${mix(hoof[0], "#000000", 0.2)}"/><path d="${TAIL}" fill="${L.m}"/>${tailW}<path d="${LEGS[2]}${LEGS[3]}" fill="url(#${id}a)"/><path d="${BODY}" fill="${L.b}"/><g clip-path="url(#${id}c)">${inner}${legW[2]}${legW[3]}${L.lp === "leopard" || L.lp === "fewspot" ? `<path d="M30 100H160V141H30Z" fill="${W}" opacity=".9"/>` + (L.lp === "leopard" ? spot(6, [36, 104, 148, 128], 2.6) : "") : ""}</g><path d="${HOOF[2]}" fill="${hoof[2]}"/><path d="${HOOF[3]}" fill="${hoof[3]}"/>${stripes}<path d="${MANE}${LOCK}" fill="${L.m}"/>${maneW}<path d="M152 53C156 47 155 40 151 35" fill="none" stroke="${shade}" stroke-width="1.5" opacity=".5"/>${L.lpEye ? `<circle cx="163.5" cy="27" r="3.6" fill="${W}"/>` : ""}<circle cx="163.5" cy="27" r="2.5" fill="${L.eye}"/><circle cx="164.2" cy="26.2" r=".8" fill="#fff"/><ellipse cx="181" cy="47" rx="1.6" ry="1.1" fill="#2a1d1a" opacity=".7"/></svg>`;
+  if (L.br) inner += `<g fill="none" stroke="${mix(b, "#000000", 0.4)}" stroke-width="2.2" opacity=".55" stroke-linecap="round">${[48, 58, 68, 78, 88, 98, 108, 118, 128, 138].map((x, i) => `<path d="M${x} ${48 + i % 3} C${x - 4 + i % 2 * 8} 62 ${x + 5} 72 ${x - 2} ${90 - i % 2 * 6}"/>`).join("")}</g>`;
+  let tick = null;
+  const ticks = (dense) => {
+    if (!tick) {
+      const R = S(19), z = n1(12 - dense * 4);
+      let d = "";
+      tick = id + "t";
+      for (let i = 0; i < 22; i++) d += `M${n1(R() * z)} ${n1(R() * z)}l.3 1.1`;
+      defs.push(`<pattern id="${tick}" width="${z}" height="${z}" patternUnits="userSpaceOnUse" patternTransform="rotate(${-12 - seed % 9})"><path d="${d}" stroke="${W}" stroke-width=".45" stroke-linecap="round"/></pattern>`);
+    }
+    return `url(#${tick})`;
+  };
+  let nm = 0;
+  const fade = (els, fill, o = 1) => {
+    const k = id + "m" + nm++;
+    defs.push(`<mask id="${k}">${els.map(([x, y, rx, ry]) => `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="${sf("#ffffff", 1)}"/>`).join("")}</mask>`);
+    return `<path d="M24 0H192V142H24Z" fill="${fill}" mask="url(#${k})"${o < 1 ? ` opacity="${n1(o)}"` : ""}/>`;
+  };
+  if (L.ro) {
+    const d = S(8)(), body = [[90, 72, 70, 36], [136, 40, 18, 30]];
+    inner += fade(body, W, 0.22 + d * 0.15) + fade(body, ticks(d));
+  }
+  if (L.rb) {
+    const d = S(9)(), sr = L.rb === "strong-rabicano", R = S(10);
+    inner += fade([[58 + R() * 8, 80, sr ? 44 : 30, sr ? 26 : 18], [46, 64, 12, 14]], ticks(d)) + (sr ? `<g stroke="${W}" stroke-width="1.6" opacity=".7">${[82, 90, 98, 106].map((x) => `<path d="M${x} 66L${x - 2} 76M${x - 1} 80L${x - 3} 90"/>`).join("")}</g>` : "");
+  }
+  if (st) {
+    const RG = S(11), light = mix(b, "#ffffff", 0.45), dap = st === 1 ? RG() < 0.5 ? 0.25 : 0 : st < 0.3 ? 0.25 : st < 0.75 ? 0.7 : 0.4;
+    inner += blob(166, 30, 22, 19, mix(b, "#ffffff", 0.3), Math.min(0.8, st * 1.1));
+    if (dap) {
+      const z = n1(14 + RG() * 6), c = z / 3, star = (cx, cy) => poly(ring(RG, cx, cy, c * 0.36, c * 0.33, 8, 0.35, RG()));
+      let d = "";
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) d += star((i + 0.5 + (RG() - 0.5) * 0.3) * c, (j + 0.5 + (RG() - 0.5) * 0.3) * c);
+      defs.push(`<pattern id="${id}d" width="${z}" height="${z}" patternUnits="userSpaceOnUse" patternTransform="rotate(${n1(RG() * 40)})"><path d="${d}" fill="${light}"/></pattern>`);
+      inner += fade([[94, 72, 52, 24], [56, 66, 20, 20], [130, 66, 14, 18]], `url(#${id}d)`, dap);
+    }
+  }
+  let spots = null;
+  const spotUse = (R, x, y, r, white) => {
+    if (!spots) {
+      spots = id + "p";
+      const RP2 = S(12);
+      defs.push(`<radialGradient id="${spots}g"><stop offset=".58" stop-color="${b}"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient><radialGradient id="${spots}w"><stop offset=".45" stop-color="${W}"/><stop offset="1" stop-color="${W}" stop-opacity="0"/></radialGradient>` + [0.3, 0.5, 0.75].map((j, i) => `<path id="${spots + i}" d="${poly(ring(RP2, 0, 0, 1, 1, 16, j))}"/>`).join(""));
+    }
+    return `<use href="#${spots + Math.floor(R() * 3)}" fill="url(#${spots}${white ? "w" : "g"})" transform="translate(${n1(x)} ${n1(y)}) rotate(${Math.round(-30 + R() * 40)}) scale(${n1(r * (1 + R() * 0.35))} ${n1(r * (0.8 + R() * 0.2))})"/>`;
+  };
+  const scatter = (R, n, areas, gap) => {
+    const out = [], tot = areas.reduce((s, a) => s + a[4], 0);
+    for (let t = 0; out.length < n && t < n * 12; t++) {
+      let w = R() * tot, a = areas[0];
+      for (const x2 of areas) if ((w -= x2[4]) < 0) {
+        a = x2;
+        break;
+      }
+      const an = R() * Math.PI * 2, d = Math.sqrt(R()), x = a[0] + Math.cos(an) * a[2] * d, y = a[1] + Math.sin(an) * a[3] * d;
+      if (out.every(([u, v]) => Math.hypot(u - x, v - y) > gap)) out.push([x, y]);
+    }
+    return out;
+  };
+  const WHOLE = [[92, 72, 54, 24, 10], [138, 42, 12, 20, 3], [168, 32, 9, 14, 2], [56, 76, 14, 20, 3]];
+  const varnish = (R, o) => [[171, 40, 6, 5], [128, 64, 8, 10], [126, 88, 6, 5], [56, 58, 8, 7], [64, 84, 6, 6], [139, 108, 4, 5], [46, 104, 4, 5]].map(([x, y, rx, ry]) => blob(x + (R() - 0.5) * 3, y + (R() - 0.5) * 3, rx * (0.8 + R() * 0.5), ry * (0.8 + R() * 0.5), b, o)).join("");
+  if (L.ma) {
+    const R = S(13), e = 0.4 + R() * 0.5, top = [];
+    for (let x = 30; x <= 150; x += 12) top.push([x, 58 + e * 22 + (R() - 0.5) * 8 - (x > 120 ? (x - 120) * 0.5 : 0)]);
+    inner += `<path d="${smooth([[24, 30], [60, 38], [110, 40], [140, 6], [152, 6], ...top.reverse()])}" fill="${W}"/>`;
+    let isl = "";
+    for (const [x, y] of scatter(R, 4 + Math.floor(R() * 9), [[90, 58, 50, 12, 6], [136, 36, 8, 14, 2]], 6)) isl += smooth(ring(R, x, y, 2 + R() * 4, 2 + R() * 3.5, 7, 0.3, R() * 3));
+    inner += `<path d="${isl}" fill="${b}"/>`;
+  }
+  const LP = L.lp, RP = S(14);
+  if (LP === "mottled" || LP === "varnish-roan") {
+    const v = LP === "varnish-roan", d = RP();
+    const area = v ? [[92, 70, 74, 38], [160, 32, 26, 24]] : [[70 + RP() * 10, 72, 40, 24]];
+    inner += fade(area, W, v ? 0.5 : 0.15) + fade(area, ticks(0.5 + d * 0.5)) + varnish(RP, v ? 0.95 : 0.6);
+    inner += scatter(RP, v ? 4 : 7, [[70, 68, 30, 16, 3]], 5).map(([x, y]) => spotUse(RP, x, y, 0.8 + RP() * 0.8, true)).join("");
+  }
+  const spotted = (n, areas, sz) => scatter(RP, n, areas, sz * 1.6).map(([x, y]) => spotUse(RP, x, y, sz * (0.6 + RP() * 0.6))).join("");
+  if (LP === "leopard") {
+    const sz = 1.8 + RP() * 2.2;
+    inner += `<path d="M24 0H192V142H24Z" fill="${W}"/>` + spotted(Math.round(110 / sz / sz * 4 + 8), WHOLE, sz);
+  }
+  if (LP === "fewspot") inner += `<path d="M24 0H192V142H24Z" fill="${W}"/>` + spotted(3 + Math.floor(RP() * 5), [[66, 82, 8, 6, 2], [124, 88, 5, 4, 1], [62, 70, 10, 8, 1]], 1.4 + RP());
+  if (LP === "blanket" || LP === "snowcap" || LP === "semi-leopard") {
+    const fx = LP === "semi-leopard" ? 118 + RP() * 20 : 72 + RP() * 36, j = () => (RP() - 0.5) * 8;
+    inner += `<path d="${smooth([[20, 30], [fx + j(), 36], [fx + j(), 56], [fx - 4 + j(), 68], [fx - 12 + j(), 78], [fx - 24, 86], [66, 96], [54, 100], [36, 98], [20, 84]])}" fill="${W}"/>`;
+    inner += scatter(RP, 6, [[fx - 4, 66, 4, 18, 1]], 3).map(([x, y]) => spotUse(RP, x + 5, y, 0.8 + RP() * 0.9, true)).join("");
+    if (LP !== "snowcap") {
+      const sz = 1.6 + RP() * 1.8;
+      inner += spotted(Math.round((fx - 30) / sz / 2.2), [[(fx + 30) / 2, 70, (fx - 36) / 2, 18, 1]], sz);
+    }
+  }
+  if (sbE >= 0.12) {
+    const R = S(15);
+    if (sbE >= 0.92) {
+      inner += `<path d="M24 0H192V142H24Z" fill="${W}"/>`;
+      let rem = "";
+      for (const [x, y, rx, ry] of [[152, 14, 5, 6], [100, 62, 9, 6], [150, 40, 4, 5], [70, 64, 8, 6]]) if (R() < (sbE >= 0.96 ? 0.4 : 0.75)) rem += poly(ring(R, x + (R() - 0.5) * 8, y + (R() - 0.5) * 6, rx, ry, 11, 0.6));
+      if (rem) inner += `<path d="${rem}" fill="${b}"/><path d="${rem}" fill="${ticks(0.6)}"/>`;
+      if (K === "almost-white") inner += `<path d="M24 0H192V106H24Z" fill="${b}" opacity=".12"/>`;
+    } else {
+      const y0 = 100 - sbE * 58, pts = [[34, 110]];
+      for (let x = 34; x <= 150; x += 5) pts.push([x, y0 + ((x - 95) / 55) ** 2 * (30 - sbE * 12) + (R() - 0.5) * 7 - (R() < 0.2 ? 5 + R() * 7 : 0)]);
+      pts.push([150, 110]);
+      inner += `<path d="${poly(pts)}" fill="${W}"/><path d="${poly(pts.map(([x, y], i) => [x, i && i < pts.length - 1 ? y - 7 : y]))}" fill="${ticks(0.5)}" opacity=".8"/>`;
+      if (sbE > 0.6) inner += `<path d="${poly(ring(R, 140, 60, 8, 12, 12, 0.6))}${poly(ring(R, 72, 64, 10, 8, 12, 0.6))}" fill="${W}"/>`;
+    }
+  }
+  if (spE >= 0.15) {
+    const y0 = lerp(140, 56, spE);
+    if (spE >= 0.95) inner += `<path d="M24 0H192V142H24Z" fill="${W}"/>`;
+    else {
+      const pts = [];
+      for (let x = 26; x <= 154; x += 10 + RS() * 10) pts.push([x, y0 + (RS() - 0.5) * 9]);
+      inner += `<path d="${smooth([...pts, [160, 150], [20, 150]])}" fill="${W}"/>`;
+    }
+  }
+  let maneW = false;
+  if (L.to) {
+    const R = RT, c = [];
+    if (toE > 0.72) {
+      inner += `<path d="M24 0H150C146 20 148 40 154 56L148 120H24Z" fill="${W}"/>`;
+      maneW = true;
+      let sh = smooth(ring(R, 134 + R() * 6, 70 + R() * 6, 8 + R() * 5, 12 + R() * 6, 9, 0.3)) + smooth(ring(R, 58 + R() * 14, 66 + R() * 6, 10 + R() * 6, 13 + R() * 6, 9, 0.3));
+      if (R() < 0.5) sh += smooth(ring(R, 140, 40, 5 + R() * 3, 9 + R() * 4, 8, 0.3, -0.6));
+      inner += `<path d="${sh}" fill="${b}"/>`;
+    } else {
+      if (toE < 0.3) {
+        c.push([116 + R() * 12, 54, 3 + toE * 14, 16 + R() * 6]);
+        if (R() < 0.5) c.push([40, 60, 5 + R() * 4, 8 + R() * 4]);
+      } else {
+        const n = 2 + Math.floor(R() * 3);
+        for (let i = 0; i < n; i++) c.push([48 + (i + R() * 0.8) * 92 / n, 58 + R() * 10, 6 + toE * 16 + R() * 6, 22 + toE * 22 + R() * 8]);
+      }
+      inner += `<path d="${c.map(([x, y, rx, ry]) => smooth(ring(R, x, y, rx, ry, 9, 0.35))).join("")}" fill="${W}"/>`;
+      maneW = c.some(([x, y, rx]) => x + rx > 122);
+      if (toE > 0.4 && R() < 0.35) {
+        const [x, y] = c[0];
+        inner += Array.from({ length: 2 + Math.floor(R() * 3) }, () => spotUse(R, x + (R() - 0.5) * 8, y + (R() - 0.5) * 12, 0.9 + R() * 0.8)).join("");
+      }
+    }
+  }
+  if (L.fr && frE > 0.2) {
+    const R = RO, n = frE < 0.4 ? 1 : 1 + Math.floor(R() * 3);
+    let d = "";
+    for (let i = 0; i < n; i++) {
+      const ry = 4 + frE * 9, cy = Math.max(58 + ry, Math.min(90 - ry, 72 + (R() - 0.5) * 14));
+      d += poly(ring(R, 66 + R() * 58, cy, 8 + frE * 22, ry, 14, 0.7));
+    }
+    if (frE > 0.3 && R() < 0.6) d += poly(ring(R, 136 + R() * 4, 60, 4 + frE * 4, 5 + frE * 5, 10, 0.6));
+    inner += `<path d="${d}" fill="${W}"/>`;
+  }
+  let pinkNose = false;
+  inner += `<path d="${MUZZLE}" fill="${L.skin || "#1f1917"}" opacity="${L.skin ? 0.7 : L.base === 0 ? 0.15 : 0.35}"/>`;
+  if (face) {
+    const R = RF, { lvl, style } = face, jag = style === "jag" ? 0.7 : L.fr ? 0.2 : 0, sp = spE >= 0.15 && lvl >= 3;
+    let d = "";
+    if (lvl <= 1 || lvl === 2 && R() < 0.5) {
+      const [x, y, nx, ny] = edge(1.7 + R() * 0.6), w = 2.6 + R() * 1.4;
+      d += (jag ? poly : smooth)(ring(R, x - nx * w * 0.45, y - ny * w * 0.45, w * 1.1, w * 0.9, 7, 0.5 + jag * 0.4, R() * 3));
+    }
+    if (lvl === 1) {
+      d += faceBand(R, 6.4 + R() * 0.5, 8.4, 2.6, 4, jag);
+      pinkNose = true;
+    }
+    if (lvl === 2) d += faceBand(R, 1.6 + R() * 0.6, 6.4 + R() * 1.6, 1.8 + R() * 0.6, 2 + R() * 0.8, jag);
+    if (lvl === 3) {
+      d += sp ? faceBand(R, 0.8 + R(), 9.4, 3 + R() * 2, 9 + R() * 3, 0) : faceBand(R, 0.4 + R() * 0.6, 8.8, 4 + R() * 2, 6 + R() * 2.5, jag);
+      pinkNose = true;
+    }
+    if (lvl === 4) {
+      d += faceBand(R, 0, 9.8, 8.5 + R() * 3, 11 + R() * 4, jag);
+      pinkNose = true;
+    }
+    inner += `<path d="${d}" fill="${W}"/>`;
+  }
+  if (pinkNose) inner += blob(184.5, 50.5, face.lvl === 1 ? 3 : 7, face.lvl === 1 ? 3.5 : 8, L.skin || PINK, 0.85);
+  else if (L.gr && !L.skin) inner += blob(181, 49, 8, 8, "#2a2522", 0.55);
+  if (L.gr && !L.skin) inner += blob(163.5, 27, 3.6, 3.2, "#2a2522", 0.45);
+  if (L.freckle) {
+    const R = S(16);
+    inner += [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => blob(i < 6 ? 174 + R() * 13 : 157 + R() * 12, i < 6 ? 42 + R() * 13 : 22 + R() * 10, 1 + R() * 1.4, 0.8 + R(), "#7a5048", 0.8)).join("");
+  }
+  defs.push(`<linearGradient id="${id}v" x1="0" y1="72" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1a1008" stop-opacity="0"/><stop offset="1" stop-color="#1a1008" stop-opacity=".26"/></linearGradient>`);
+  inner += `<path d="M24 60H160V106H24Z" fill="url(#${id}v)"/>` + blob(78, 53, 34, 6, "#ffffff", 0.3) + `<path d="M135 56C128 66 125 76 127 88M70 56C61 64 59 76 65 88" fill="none" stroke="#000" stroke-width="1.2" opacity=".1"/>`;
+  const allWhite = LP === "leopard" || LP === "fewspot" || sbE >= 0.92 || spE >= 0.95, RW = S(17), legW = legs.map((t, i) => t && !(allWhite && i > 1) ? `<path d="${legShape(RW, i, t, kinds[i])}" fill="${i < 2 ? WF : W}"/>` : "");
+  const hoof = legs.map((t) => t && t < 134 || L.pale || L.wh ? "#c9ad8c" : "#3a322d");
+  const stripes = L.lp ? `<g stroke="#2a221d" stroke-width=".9" opacity=".6"><path d="M45 134L45 140M48 134L49 140M137 134L137 140M140 134L141 140"/></g>` : "";
+  const legSpots = LP === "leopard" ? scatter(RP, 6, [[46, 120, 5, 14, 1], [138, 120, 5, 14, 1]], 5).map(([x, y]) => spotUse(RP, x, y, 1.6 + RP())).join("") : "";
+  const RH = S(18), tw = L.to && (toE > 0.3 || RH() < 0.5) ? (RH() < 0.5 ? TAIL_IN : TAIL_OUT) + (toE > 0.72 && RH() < 0.5 ? RH() < 0.5 ? TAIL_OUT : TAIL_IN : "") : "";
+  const tailW = (tw ? `<path d="${tw}" fill="${W}"/>` : "") + (L.ma ? `<path d="${TAIL}" fill="${W}"/><path d="M40 56C34 66 32 82 30 96C28 104 25 110 22 113" fill="none" stroke="${mn}" stroke-width="2.2" opacity=".8"/>` : "") + (L.rb ? `<g stroke="${W}" stroke-width="2.4" opacity=".85"><path d="M30 58L41 60M28 64L39 66M27 70L38 72"/></g>` : "");
+  const maneWhite = maneW ? `<path d="M123 48C126 52 131 50 133 44C137 45 140 40 140 34L128 27C121 37 113 45 105 50C111 53 118 52 123 48Z" fill="${W}" opacity=".95"/>` : L.ma ? `<path d="M140 34C145 33 146 27 146 22L134 18C126 30 118 42 108 50C120 50 132 44 140 34Z" fill="${W}" opacity=".9"/>` : "";
+  const strands = `<path d="${STRANDS}" fill="none" stroke="${mix(mn, "#000000", 0.35)}" stroke-width=".8" opacity=".35"/>`;
+  const eye = L.lpEye ? `<circle cx="163.5" cy="27" r="3.6" fill="${W}"/>` : "", iris = blueEye && L.eye === "#17110f" ? "#5d9fd0" : L.eye;
+  return `<svg viewBox="12 0 180 146" role="img" aria-label="${label}"><defs>${defs.join("")}<clipPath id="${id}c"><path d="${BODY}"/><path d="${LEGS[2]}"/><path d="${LEGS[3]}"/></clipPath><clipPath id="${id}l"><path d="${LEGS[2]}"/><path d="${LEGS[3]}"/></clipPath><clipPath id="${id}g"><path d="${LEGS[0]}"/><path d="${LEGS[1]}"/></clipPath></defs><ellipse cx="96" cy="140" rx="68" ry="5" fill="#000" opacity=".18"/><path d="${LEGS[0]}${LEGS[1]}" fill="url(#${id}f)"/><g clip-path="url(#${id}g)">${mealyLegs ? `<path d="M40 80H140V${mealyLegs}H40Z" fill="${mix(b, "#f6e6c4", 0.7)}" opacity=".35"/>` : ""}${legW[0]}${legW[1]}</g><path d="${HOOF[0]}${HOOF[1]}" fill="${mix(hoof[0], "#000000", 0.2)}"/><path d="${TAIL}" fill="${mn}"/>${tailW}<path d="${LEGS[2]}${LEGS[3]}" fill="url(#${id}a)"/><path d="${BODY}" fill="${b}"/><g clip-path="url(#${id}c)">${inner}</g><g clip-path="url(#${id}l)">${legW[2]}${legW[3]}${legSpots}</g><path d="${HOOF[2]}" fill="${hoof[2]}"/><path d="${HOOF[3]}" fill="${hoof[3]}"/>${stripes}<path d="${MANE}${LOCK}" fill="${mn}"/>${maneWhite}${strands}<path d="M152 53C156 47 155 40 151 35" fill="none" stroke="${shade}" stroke-width="1.5" opacity=".5"/>${eye}<circle cx="163.5" cy="27" r="2.5" fill="${iris}"/><circle cx="164.2" cy="26.2" r=".8" fill="#fff"/><ellipse cx="181" cy="47" rx="1.6" ry="1.1" fill="#2a1d1a" opacity=".7"/></svg>`;
 }
 
 // src/shared/tree.js
@@ -2530,8 +2751,8 @@ function app(cfg2, { discord: discord3, store: store3, log = console.log, now = 
     const { day } = dayIn(cfg2.timeZone, now()), b = guild ? await store3.board(guild, day) : {};
     const out = { day, scores: Object.fromEntries(Object.keys(LEVELS).map((l) => [l, Object.entries(b[l] || {}).filter(([, s]) => s.bank === BANK_ID).map(([p, s]) => ({ name: s.name, points: s.points, gen: s.gen, foals: s.foals, at: s.at, you: p === id })).sort((a, c) => c.points - a.points || a.at - c.at)])) };
     if (guild) {
-      const u = await store3.read(id), q = u.quests?.[guild];
-      out.me = { streak: streakOf(u.daily?.[guild] || [], day), quests: questsFor(day).map((k) => ({ id: k, text: questText(k), done: !!(q && q.day === day && q.done.includes(k)) })) };
+      const u = await store3.read(id), q2 = u.quests?.[guild];
+      out.me = { streak: streakOf(u.daily?.[guild] || [], day), quests: questsFor(day).map((k) => ({ id: k, text: questText(k), done: !!(q2 && q2.day === day && q2.done.includes(k)) })) };
     }
     send(res, 200, out);
   }
@@ -2560,10 +2781,10 @@ function app(cfg2, { discord: discord3, store: store3, log = console.log, now = 
             if (a.length > 400) a.splice(0, a.length - 400);
           }
         }
-        const was = u.quests?.[guild], q = was && was.day === today ? was : { day: today, done: [] };
-        r.quests = questsDone(game, today).filter((k2) => !q.done.includes(k2));
-        q.done.push(...r.quests);
-        (u.quests ??= {})[guild] = q;
+        const was = u.quests?.[guild], q2 = was && was.day === today ? was : { day: today, done: [] };
+        r.quests = questsDone(game, today).filter((k2) => !q2.done.includes(k2));
+        q2.done.push(...r.quests);
+        (u.quests ??= {})[guild] = q2;
       }
       let channel = "dev";
       if (!cfg2.dev) {
